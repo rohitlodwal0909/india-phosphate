@@ -27,8 +27,10 @@ const CurrentStocks = ({ openModal, setOpenModal }: Props) => {
   const [selectedRM, setSelectedRM] = useState<RMItem | null>(null);
 
   useEffect(() => {
-    dispatch(getStoreRM());
-  }, [dispatch]);
+    if (openModal) {
+      dispatch(getStoreRM());
+    }
+  }, [dispatch, openModal]);
 
   const filteredStocks = useMemo(() => {
     const search = searchText.trim().toLowerCase();

@@ -26,8 +26,10 @@ const CurrentStocks = ({ openModal, setOpenModal }: Props) => {
   }, [storeRawMaterial, searchText]);
 
   useEffect(() => {
-    dispatch(getStorePM());
-  }, [dispatch]);
+    if (openModal) {
+      dispatch(getStorePM());
+    }
+  }, [dispatch, openModal]);
 
   return (
     <Modal size="3xl" show={openModal} position="center" onClose={() => setOpenModal(false)}>

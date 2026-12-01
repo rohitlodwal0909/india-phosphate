@@ -7,14 +7,25 @@ const { getISTDateTime } = require("../../../helper/dateTimeHelper");
 
 const { GrnEntry, RmCode, RMIssueModel, RMIssueAllocation, Qcbatch, ProductionResult, RMProductionReturn, RMWarehouseTransfer, StockMaster, sequelize } = db;
 
+// Store forms may persist either the RM master id or its code in store_rm_code.
+const normalizeRMIdentifier = (value) => {
+  const identifier = String(value ?? "").trim();
+  const numeric = Number(identifier);
+  return Number.isFinite(numeric) && identifier !== "" ? String(numeric) : identifier;
+};
+const getRMGrnIdentifiers = (rm) => [normalizeRMIdentifier(rm.id), normalizeRMIdentifier(rm.rm_code)];
+const grnBelongsToRM = (grn, rm) => getRMGrnIdentifiers(rm).includes(normalizeRMIdentifier(grn.store_rm_code));
+const isApprovedMaterial = (grn) => String(grn.type ?? "").trim().toLowerCase() === "material"
+  && String(grn.qa_qc_status ?? "").trim().toUpperCase() === "APPROVED";
+
 const buildRMStockRows = async (rmId, transaction, excludeIssueId = null) => {
   const rm = await RmCode.findByPk(rmId, { transaction });
   if (!rm) return null;
-  const grns = await GrnEntry.findAll({
-    where: { store_rm_code: rm.rm_code, type: "material", qa_qc_status: "APPROVED" },
+  const grnCandidates = await GrnEntry.findAll({
     order: [["grn_date", "ASC"], ["id", "ASC"]],
     transaction
   });
+  const grns = grnCandidates.filter((entry) => grnBelongsToRM(entry, rm) && isApprovedMaterial(entry));
   const ids = grns.map((row) => row.id);
   const [issues, returns, transfers] = await Promise.all([
     RMIssueModel.findAll({ where: { rm_id: rm.id }, order: [["created_at", "ASC"], ["id", "ASC"]], transaction }),
@@ -125,7 +136,7 @@ exports.getStoreRM = async (req, res, next) => {
         id: eq.id,
         code: eq.rm_code,
         name: eq.name || eq.rm_code,
-        unit: eq.rmcodes?.length ? eq.rmcodes[0].unit : null,
+        unit: eq.rmcodes?.[0]?.unit || eq.unit,
         opening_stock: openingQty,
         grn_quantity: grnTotal,
         issued_quantity: issuedTotal,
@@ -173,7 +184,7 @@ exports.addRMProductionReturn = async (req, res, next) => {
     await RmCode.findByPk(rmId, { transaction, lock: transaction.LOCK.UPDATE });
     const grn = await GrnEntry.findByPk(grnId, { transaction, lock: transaction.LOCK.UPDATE });
     const stock = await buildRMStockRows(rmId, transaction);
-    if (!grn || !stock || grn.store_rm_code !== stock.rm.rm_code || grn.qa_qc_status !== "APPROVED" || grn.type !== "material") {
+    if (!grn || !stock || !grnBelongsToRM(grn, stock.rm) || !isApprovedMaterial(grn)) {
       const error = new Error("The selected approved material arrival was not found."); error.status = 404; throw error;
     }
     const row = stock.rows.find((item) => item.id === grnId);
@@ -198,7 +209,7 @@ exports.transferRMToWarehouse = async (req, res, next) => {
     await RmCode.findByPk(rmId, { transaction, lock: transaction.LOCK.UPDATE });
     const grn = await GrnEntry.findByPk(grnId, { transaction, lock: transaction.LOCK.UPDATE });
     const stock = await buildRMStockRows(rmId, transaction);
-    if (!grn || !stock || grn.store_rm_code !== stock.rm.rm_code || grn.qa_qc_status !== "APPROVED" || grn.type !== "material") {
+    if (!grn || !stock || !grnBelongsToRM(grn, stock.rm) || !isApprovedMaterial(grn)) {
       const error = new Error("The selected approved material arrival was not found."); error.status = 404; throw error;
     }
     const row = stock.rows.find((item) => item.id === grnId);

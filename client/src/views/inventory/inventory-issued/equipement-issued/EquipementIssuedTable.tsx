@@ -98,6 +98,9 @@ const EquipementIssuedTable = () => {
   const handleModal = (type: keyof typeof modals, value: boolean, row?: EquipementIssuedType) => {
     setSelectedRow(row || null);
     setModals((prev) => ({ ...prev, [type]: value }));
+    if (type === 'view' && value) {
+      dispatch(getStoreEquipment());
+    }
     setTimeout(triggerGoogleTranslateRescan, 200);
   };
 
