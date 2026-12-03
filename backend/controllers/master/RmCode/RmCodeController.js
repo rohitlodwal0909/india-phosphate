@@ -101,7 +101,7 @@ exports.updateRmCode = async (req, res, next) => {
       message: logMessage
     });
 
-    res.json(RmCode);
+    res.json(rmCode);
   } catch (error) {
     next(error);
   }

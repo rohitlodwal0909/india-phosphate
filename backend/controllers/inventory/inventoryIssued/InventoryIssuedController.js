@@ -35,7 +35,7 @@ exports.getStoreEquipment = async (req, res, next) => {
         0
       );
 
-      const openingQty = eq.opening_stock || 0;
+      const openingQty = Number(eq.opening_stock || 0);
 
       // 🔹 Total Issued Quantity
       const issuedTotal = eq.issuedEquipments.reduce(

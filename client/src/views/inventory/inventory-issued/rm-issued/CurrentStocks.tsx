@@ -38,7 +38,10 @@ const CurrentStocks = ({ openModal, setOpenModal }: Props) => {
     if (!search) {
       return storeRawMaterial || [];
     }
-    return (storeRawMaterial || []).filter((item) => item.name?.toLowerCase().includes(search));
+    return (storeRawMaterial || []).filter(
+      (item) =>
+        item.name?.toLowerCase().includes(search) || item.code?.toLowerCase().includes(search),
+    );
   }, [storeRawMaterial, searchText]);
 
   return (
@@ -53,7 +56,7 @@ const CurrentStocks = ({ openModal, setOpenModal }: Props) => {
           <div className="mb-5">
             <input
               type="text"
-              placeholder="Search raw material..."
+              placeholder="Search by material name or RM code..."
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
               className="w-full sm:w-96 p-2.5 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-primary"

@@ -122,7 +122,7 @@ exports.updatePmCode = async (req, res, next) => {
       message: logMessage
     });
 
-    res.json(PmCode);
+    res.json(pmCode);
   } catch (error) {
     next(error);
   }

@@ -22,7 +22,11 @@ const CurrentStocks = ({ openModal, setOpenModal }: Props) => {
       return storeRawMaterial || [];
     }
 
-    return (storeRawMaterial || []).filter((item) => item.name?.toLowerCase().includes(search));
+    return (storeRawMaterial || []).filter(
+      (item) =>
+        item.name?.toLowerCase().includes(search) ||
+        item.packaging_type?.toLowerCase().includes(search),
+    );
   }, [storeRawMaterial, searchText]);
 
   useEffect(() => {
@@ -42,7 +46,7 @@ const CurrentStocks = ({ openModal, setOpenModal }: Props) => {
           <div className="mb-5">
             <input
               type="text"
-              placeholder="Search packing material..."
+              placeholder="Search by PM name or packaging type..."
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
               className="w-full sm:w-96 p-2.5 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-primary"
@@ -55,6 +59,9 @@ const CurrentStocks = ({ openModal, setOpenModal }: Props) => {
                   <label className="block text-sm font-medium text-gray-700 mb-1">
                     {item.name}
                   </label>
+                  {item.packaging_type && (
+                    <p className="text-xs text-gray-500">{item.packaging_type}</p>
+                  )}
                   <p className="text-gray-900 font-semibold">
                     Available: {item.total_quantity ?? 0} {item.unit ?? 0}
                   </p>

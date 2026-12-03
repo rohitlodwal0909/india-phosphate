@@ -51,6 +51,7 @@ exports.getStorePM = async (req, res, next) => {
       return {
         id: eq.id,
         name: eq.name,
+        packaging_type: eq.packaging_type,
         unit: eq.pmcodes[0]?.unit || eq?.unit,
         total_quantity: grnTotal + openingStock - issuedTotal + returnedTotal
       };
