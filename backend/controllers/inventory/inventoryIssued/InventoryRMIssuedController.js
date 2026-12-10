@@ -300,7 +300,8 @@ exports.getIssuedRM = async (req, res, next) => {
 
 exports.getBatches = async (req, res, next) => {
   try {
-    const batches = await Qcbatch.findAll({
+    const [batches, issuedRows] = await Promise.all([
+      Qcbatch.findAll({
       attributes: ["id", "qc_batch_number"],
       include: [
         {
@@ -315,9 +316,17 @@ exports.getBatches = async (req, res, next) => {
           ]
         }
       ]
-    });
+      }),
+      RMIssueModel.findAll({ attributes: ["batch_id"], raw: true })
+    ]);
 
-    res.status(200).json({ message: "Issued PM Fetched", data: batches });
+    const issuedBatchIds = new Set(issuedRows.map((row) => Number(row.batch_id)));
+    const batchesWithIssueStatus = batches.map((batch) => ({
+      ...batch.toJSON(),
+      is_issued: issuedBatchIds.has(Number(batch.id))
+    }));
+
+    res.status(200).json({ message: "Issued PM Fetched", data: batchesWithIssueStatus });
   } catch (error) {
     next(error);
   }

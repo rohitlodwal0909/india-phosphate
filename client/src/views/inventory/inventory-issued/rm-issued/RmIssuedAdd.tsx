@@ -44,7 +44,7 @@ const PmIssuedAdd: React.FC<PmIssuedAddProps> = ({ openModal, setOpenModal }) =>
   }, [dispatch]);
 
   const BatchOptions =
-    batches?.map((item) => ({
+    batches?.filter((item) => !item.is_issued).map((item) => ({
       value: item.id,
       label: item.qc_batch_number,
       production_results: item.production_results,

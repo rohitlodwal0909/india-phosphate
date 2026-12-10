@@ -39,7 +39,7 @@ const EquipementIssuedAdd: React.FC<EquipementIssuedAddProps> = ({
   const [maxQuantity, setMaxQuantity] = useState<number>(0);
 
   const equipmentOptions =
-    storeequipments?.map((item: any) => ({
+    storeequipments?.filter((item: any) => !item.is_issued).map((item: any) => ({
       value: item.id,
       label: item.name,
       total_quantity: item.total_quantity,
