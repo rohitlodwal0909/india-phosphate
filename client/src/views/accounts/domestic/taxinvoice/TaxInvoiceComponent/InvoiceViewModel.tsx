@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { getInvoice } from 'src/features/account/invoice/taxinvoice';
 import { AppDispatch, RootState } from 'src/store';
+import { getInvoiceCurrencySymbol } from 'src/utils/invoiceCurrency';
 import { numberToWordsIndian } from './numberToWordsIndian';
 
 const InvoiceViewModel = ({ placeModal, setPlaceModal, selectedRow }) => {
@@ -43,7 +44,7 @@ const InvoiceViewModel = ({ placeModal, setPlaceModal, selectedRow }) => {
   };
 
   const products = invoice?.InvoiceItems || [];
-  const currencySymbol = invoice?.currency === 'USD' ? '$' : '₹';
+  const currencySymbol = getInvoiceCurrencySymbol(invoice?.currency);
 
   const subtotal = products?.reduce((sum, p) => sum + getProductAmount(p.batch_no, p.rate), 0);
 

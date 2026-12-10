@@ -5,6 +5,7 @@ import { AppDispatch, RootState } from 'src/store';
 import Select from 'react-select';
 import { toast } from 'react-toastify';
 import { getBatches, issuedFM } from 'src/features/Inventorymodule/InventoryIssued/FMIssuedSlice';
+import { getPurchaseOrders } from 'src/features/marketing/PurchaseOrderSlice';
 
 interface FmIssuedAddProps {
   openModal: boolean;
@@ -15,6 +16,7 @@ const FmIssuedAdd: React.FC<FmIssuedAddProps> = ({ openModal, setOpenModal }) =>
   const dispatch = useDispatch<AppDispatch>();
 
   const { batches } = useSelector((state: RootState) => state.issuedFM) as any;
+  const purchaseOrders = useSelector((state: RootState) => state.purchaseOrder.purchaseOrders) as any[];
 
   const [formData, setFormData] = useState({
     finish_id: '',
@@ -31,6 +33,7 @@ const FmIssuedAdd: React.FC<FmIssuedAddProps> = ({ openModal, setOpenModal }) =>
   =============================== */
   useEffect(() => {
     dispatch(getBatches());
+    dispatch(getPurchaseOrders());
   }, [dispatch]);
 
   /* ===============================
@@ -43,6 +46,14 @@ const FmIssuedAdd: React.FC<FmIssuedAddProps> = ({ openModal, setOpenModal }) =>
       label: `${item.qc_batch_number}` || item.batch_no,
       remaining_qty: item.remaining_qty,
     })) || [];
+
+  const workOrderOptions = Array.from(
+    new Set(
+      (purchaseOrders || [])
+        .map((purchaseOrder: any) => purchaseOrder.workNo?.work_order_no)
+        .filter(Boolean),
+    ),
+  ).map((workOrderNo) => ({ value: workOrderNo, label: workOrderNo }));
 
   /* ===============================
      INPUT CHANGE
@@ -146,12 +157,14 @@ const FmIssuedAdd: React.FC<FmIssuedAddProps> = ({ openModal, setOpenModal }) =>
           <div className="col-span-6">
             <Label value={'Work Order No.'} />
 
-            <TextInput
-              type="text"
-              name="work_order_no"
-              placeholder="Enter Work order no."
-              value={formData.work_order_no}
-              onChange={handleChange}
+            <Select
+              options={workOrderOptions}
+              placeholder="Select Work Order No."
+              value={workOrderOptions.find((option) => option.value === formData.work_order_no) || null}
+              onChange={(selected: any) => {
+                setFormData((prev) => ({ ...prev, work_order_no: selected?.value || '' }));
+                setErrors((prev: any) => ({ ...prev, work_order_no: '' }));
+              }}
             />
 
             {errors.work_order_no && (

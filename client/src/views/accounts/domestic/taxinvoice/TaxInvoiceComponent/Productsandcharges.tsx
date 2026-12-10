@@ -4,6 +4,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { GetGrade } from 'src/features/master/Grade/GradeSlice';
 import { GetProduct } from 'src/features/master/Product/ProductSlice';
 import { AppDispatch, RootState } from 'src/store';
+import { getInvoiceCurrencySymbol, INVOICE_CURRENCY_OPTIONS } from 'src/utils/invoiceCurrency';
 
 const Productsandcharges = ({ batches, products, setProducts, charges, setCharges }) => {
   const dispatch = useDispatch<AppDispatch>();
@@ -20,7 +21,7 @@ const Productsandcharges = ({ batches, products, setProducts, charges, setCharge
   const handleChange = (field: string, value: any) => {
     setCharges((prev) => ({ ...prev, [field]: value }));
   };
-  const currencySymbol = charges.currency === 'USD' ? '$' : '₹';
+  const currencySymbol = getInvoiceCurrencySymbol(charges.currency);
 
   const addBatch = (productIndex) => {
     const updated = [...products];
@@ -184,8 +185,9 @@ const Productsandcharges = ({ batches, products, setProducts, charges, setCharge
               <th className="border p-2">
                 <div className="flex flex-col gap-1">Rate
                   <select aria-label="Amount Currency" className="border rounded p-1 text-xs font-normal" value={charges.currency || 'INR'} onChange={(e) => handleChange('currency', e.target.value)}>
-                    <option value="INR">Rs (INR)</option>
-                    <option value="USD">USD ($)</option>
+                    {INVOICE_CURRENCY_OPTIONS.map((currency) => (
+                      <option key={currency.value} value={currency.value}>{currency.label}</option>
+                    ))}
                   </select>
                 </div>
               </th>

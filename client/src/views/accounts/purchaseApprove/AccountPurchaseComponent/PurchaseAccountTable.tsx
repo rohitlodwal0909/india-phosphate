@@ -12,6 +12,7 @@ import { useSelector } from 'react-redux';
 import { RootState } from 'src/store';
 import { getPermissions } from 'src/utils/getPermissions';
 import axiosInstance from 'src/constants/axiosInstance';
+import { getInvoiceCurrencySymbol } from 'src/utils/invoiceCurrency';
 
 type Followup = { id: number; note: string; follow_up_date: string };
 type PurchaseAccountRow = {
@@ -24,7 +25,7 @@ type PurchaseAccountRow = {
   payment_status: string;
 };
 const columnHelper = createColumnHelper<PurchaseAccountRow>();
-const formatMoney = (value: number, currency?: string) => `${currency === 'USD' ? '$' : '₹'}${Number(value || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const formatMoney = (value: number, currency?: string) => `${getInvoiceCurrencySymbol(currency)}${Number(value || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const formatDate = (date?: string) => date ? new Date(date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
 
 const PurchaseAccountTable = () => {

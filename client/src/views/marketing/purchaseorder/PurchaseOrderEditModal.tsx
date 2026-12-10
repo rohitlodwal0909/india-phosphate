@@ -9,12 +9,18 @@ import { GetProduct } from 'src/features/master/Product/ProductSlice';
 import { GetPmCode } from 'src/features/master/PmCode/PmCodeSlice';
 import { GetGrade } from 'src/features/master/Grade/GradeSlice';
 import { allUnits } from 'src/utils/AllUnit';
+import {
+  calculatePurchaseOrderLineTotal,
+  getPurchaseOrderCurrencyLabel,
+  normalizePurchaseOrderCurrency,
+  purchaseOrderCurrencyOptions,
+} from 'src/utils/purchaseOrderCurrency';
 
 interface PurchaseOrderEditModalProps {
   openModal: boolean;
   setOpenModal: (val: boolean) => void;
   selectedRow: any;
-  handleupdated: any;
+  onUpdated: () => void;
 }
 
 const gstOptions = [
@@ -27,8 +33,10 @@ const PurchaseOrderEditModal: React.FC<PurchaseOrderEditModalProps> = ({
   openModal,
   setOpenModal,
   selectedRow,
+  onUpdated,
 }) => {
   const [formData, setFormData] = useState<any>({});
+  const [submitting, setSubmitting] = useState(false);
   const dispatch = useDispatch<any>();
 
   // ✅ Set selected row data
@@ -53,7 +61,8 @@ const PurchaseOrderEditModal: React.FC<PurchaseOrderEditModalProps> = ({
             : selectedRow.products;
 
         const formatted = parsed.map((p: any) => ({
-          product_id: p.product_id,
+          product_id: p.product_id ?? p.product_name ?? '',
+          product_name: p.product_name ?? p.product_id ?? '',
           grade: p.grade || '',
           quantity: p.quantity || '',
           quantity_date: p.quantity_date || '',
@@ -66,11 +75,12 @@ const PurchaseOrderEditModal: React.FC<PurchaseOrderEditModalProps> = ({
               : [{ quantity: p.quantity || '', date: p.quantity_date || '', unit: p.unit || '' }],
           unit: p.unit || '',
           rate: p.rate || '',
-          currency: p.currency || '',
+          currency: normalizePurchaseOrderCurrency(p.currency),
           gst: p.gst || '',
-          total: p.total || '',
+          total: calculatePurchaseOrderLineTotal(p),
           packing: p.packing || '',
           pro_freight: p.pro_freight || '',
+          existing_file: p.file || p.existing_file || null,
           file: null,
         }));
 
@@ -142,29 +152,15 @@ const PurchaseOrderEditModal: React.FC<PurchaseOrderEditModalProps> = ({
   ]);
 
   const handleProductChange = (index: number, field: string, value: any) => {
-    const updated = [...products];
-    updated[index][field] = value;
-
-    const qty = parseFloat(updated[index].quantity) || 0;
-    const rate = parseFloat(updated[index].rate) || 0;
-    const gst = parseFloat(updated[index].gst) || 0;
-    const pro_freight = parseFloat(updated[index].pro_freight) || 0;
-
-    // Qty × Rate
-    const amount = qty * rate;
-
-    // Amount + Freight
-    const subtotal = amount + pro_freight;
-
-    // GST
-    const gstAmount = subtotal * (gst / 100);
-
-    // Final Total
-    const total = subtotal + gstAmount;
-    console.log(total);
-
-    updated[index].total = total.toFixed(2);
-
+    const updated = products.map((product, productIndex) => {
+      if (productIndex !== index) return product;
+      const nextProduct = {
+        ...product,
+        [field]: value,
+        ...(field === 'product_name' ? { product_id: value } : {}),
+      };
+      return { ...nextProduct, total: calculatePurchaseOrderLineTotal(nextProduct) };
+    });
     setProducts(updated);
   };
 
@@ -175,10 +171,7 @@ const PurchaseOrderEditModal: React.FC<PurchaseOrderEditModalProps> = ({
       quantity_dates.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0),
     );
     product.unit = quantity_dates[0]?.unit || '';
-    const subtotal =
-      (Number(product.quantity) || 0) * (Number(product.rate) || 0) +
-      (Number(product.pro_freight) || 0);
-    product.total = (subtotal + subtotal * ((Number(product.gst) || 0) / 100)).toFixed(2);
+    product.total = calculatePurchaseOrderLineTotal(product);
     updated[index] = product;
     setProducts(updated);
   };
@@ -235,8 +228,10 @@ const PurchaseOrderEditModal: React.FC<PurchaseOrderEditModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
 
     try {
+      setSubmitting(true);
       const payload = new FormData();
 
       payload.append('po_no', formData.po_no);
@@ -254,6 +249,9 @@ const PurchaseOrderEditModal: React.FC<PurchaseOrderEditModalProps> = ({
       payload.append('expected_delivery_date', formData.expected_delivery_date);
 
       payload.append('company_type', formData.company_type || '');
+      payload.append('country_name', formData.country_name || '');
+      payload.append('inco_term', formData.inco_term || '');
+      payload.append('discharge_port', formData.discharge_port || '');
       payload.append('remark', formData.remark || '');
       payload.append('commission', formData.commission || '');
       payload.append('insurance', formData.insurance || '');
@@ -280,12 +278,15 @@ const PurchaseOrderEditModal: React.FC<PurchaseOrderEditModalProps> = ({
 
       toast.success(res.message || 'Purchase Order Updated Successfully ✅');
 
+      onUpdated();
       setOpenModal(false);
     } catch (error: any) {
       // ✅ Backend error show (PO duplicate etc)
-      toast.error(error?.message || 'Update failed ❌');
+      toast.error((typeof error === 'string' ? error : error?.message) || 'Update failed ❌');
 
       console.error('Error submitting purchase order:', error);
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -422,9 +423,11 @@ const PurchaseOrderEditModal: React.FC<PurchaseOrderEditModalProps> = ({
                 <Label value="Product Name" />
                 <Select
                   options={productOptions}
-                  value={productOptions?.find((o: any) => o.value === (product as any).product_id)}
+                  value={productOptions?.find(
+                    (o: any) => String(o.value) === String((product as any).product_id),
+                  )}
                   onChange={(selected: any) => {
-                    handleProductChange(index, 'product_id', selected.value);
+                    handleProductChange(index, 'product_name', selected.value);
                   }}
                 />
               </div>
@@ -474,6 +477,7 @@ const PurchaseOrderEditModal: React.FC<PurchaseOrderEditModalProps> = ({
                     <input
                       type="number"
                       min={0}
+                      step="any"
                       placeholder="Quantity"
                       className="min-w-0 rounded-md border border-gray-300 px-3 py-2 text-sm"
                       value={entry.quantity}
@@ -545,9 +549,13 @@ const PurchaseOrderEditModal: React.FC<PurchaseOrderEditModalProps> = ({
 
               {/* Rate */}
               <div className="col-span-2">
-                <Label value="Rate" />
+                <Label
+                  value={`Rate${product.currency ? ` (${getPurchaseOrderCurrencyLabel(product.currency)})` : ''}`}
+                />
                 <TextInput
                   type="number"
+                  min={0}
+                  step="any"
                   placeholder="Rate"
                   value={product.rate}
                   onChange={(e) => handleProductChange(index, 'rate', e.target.value)}
@@ -557,14 +565,16 @@ const PurchaseOrderEditModal: React.FC<PurchaseOrderEditModalProps> = ({
               <div className="col-span-2">
                 <Label value="Currency" />
                 <select
-                  name="currency"
                   className="w-full border border-gray-500 p-2 rounded-md"
                   value={product.currency}
-                  onChange={(val: any) => handleProductChange(index, 'currency', val.value)}
+                  onChange={(e) => handleProductChange(index, 'currency', e.target.value)}
                 >
                   <option value="">Select Currency</option>
-                  <option value="rs">RS</option>
-                  <option value="usd">USD</option>
+                  {purchaseOrderCurrencyOptions.map((currency) => (
+                    <option key={currency.value} value={currency.value}>
+                      {currency.label}
+                    </option>
+                  ))}
                 </select>
               </div>
 
@@ -578,16 +588,17 @@ const PurchaseOrderEditModal: React.FC<PurchaseOrderEditModalProps> = ({
                 />
               </div>
               <div className="col-span-2">
-                <Label value="Freight" />
+                <Label
+                  value={`Freight${product.currency ? ` (${getPurchaseOrderCurrencyLabel(product.currency)})` : ''}`}
+                />
                 <TextInput
-                  type="text"
-                  name="pro_freight"
+                  type="number"
+                  min={0}
+                  step="any"
                   value={product.pro_freight}
                   onChange={(e) => {
-                    let value = e.target.value;
-
-                    if (value.includes('-')) return;
-
+                    const value = e.target.value;
+                    if (Number(value) < 0) return;
                     handleProductChange(index, 'pro_freight', value);
                   }}
                 />
@@ -596,7 +607,7 @@ const PurchaseOrderEditModal: React.FC<PurchaseOrderEditModalProps> = ({
               {/* Total */}
               <div className="col-span-2">
                 <Label value="Total" />
-                <TextInput value={product.total} readOnly />
+                <TextInput value={product.total ?? ''} readOnly />
               </div>
 
               {/* Packing */}
@@ -850,8 +861,8 @@ const PurchaseOrderEditModal: React.FC<PurchaseOrderEditModalProps> = ({
             <Button color="gray" onClick={() => setOpenModal(false)}>
               Cancel
             </Button>
-            <Button color="primary" type="submit">
-              Update
+            <Button color="primary" type="submit" isProcessing={submitting} disabled={submitting}>
+              {submitting ? 'Saving...' : 'Update'}
             </Button>
           </div>
         </form>

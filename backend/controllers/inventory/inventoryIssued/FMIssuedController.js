@@ -353,12 +353,20 @@ exports.getIssueFM = async (req, res, next) => {
          REMAINING QTY (ERP Logic)
       ============================== */
       const remainingQty = totalFinishQty - totalIssuedQty;
+      const workOrderNumbers = [
+        ...new Set(
+          (batchJSON.finishing?.FMIssuedModels || [])
+            .map((item) => item.work_order_no)
+            .filter(Boolean)
+        )
+      ];
 
       return {
         ...batchJSON,
         total_finish_qty: totalFinishQty,
         total_issued_qty: totalIssuedQty,
-        remaining_qty: remainingQty
+        remaining_qty: remainingQty,
+        work_order_no: workOrderNumbers.join(", ")
       };
     });
 

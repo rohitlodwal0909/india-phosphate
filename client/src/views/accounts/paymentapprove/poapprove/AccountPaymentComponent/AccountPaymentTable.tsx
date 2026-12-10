@@ -15,6 +15,7 @@ import { paymentApprove } from 'src/features/marketing/PurchaseOrderSlice';
 import ViewPurchaseOrderModal from 'src/views/marketing/purchaseorder/ViewPurchaseOrderModal';
 import Remark from './AddRemark';
 import axiosInstance from 'src/constants/axiosInstance';
+import { getInvoiceCurrencySymbol } from 'src/utils/invoiceCurrency';
 import { createColumnHelper, flexRender, getCoreRowModel, getFilteredRowModel, getPaginationRowModel, getSortedRowModel, useReactTable } from '@tanstack/react-table';
 import { useContext } from 'react';
 
@@ -26,7 +27,7 @@ type PaymentRow = {
   DispatchVehicle?: { dispatch_date?: string; poentry?: { po_no?: string; payment_terms?: string; expected_delivery_date?: string; customers?: { company_name?: string } } };
 };
 const columnHelper = createColumnHelper<PaymentRow>();
-const money = (value: number, currency?: string) => `${currency === 'USD' ? '$' : '₹'}${Number(value || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const money = (value: number, currency?: string) => `${getInvoiceCurrencySymbol(currency)}${Number(value || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 const AccountPaymentTable = () => {
   const dispatch = useDispatch<AppDispatch>();

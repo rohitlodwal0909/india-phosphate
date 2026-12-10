@@ -7,6 +7,7 @@ import { GetRmCode } from 'src/features/master/RmCode/RmCodeSlice';
 import { GetPmCode } from 'src/features/master/PmCode/PmCodeSlice';
 import { GetEquipment } from 'src/features/master/Equipment/EquipmentSlice';
 import { AppDispatch, RootState } from 'src/store';
+import { getInvoiceCurrencySymbol, INVOICE_CURRENCY_OPTIONS } from 'src/utils/invoiceCurrency';
 
 const Productsandcharges = ({ products, setProducts, charges, setCharges }) => {
   const dispatch = useDispatch<AppDispatch>();
@@ -29,7 +30,7 @@ const Productsandcharges = ({ products, setProducts, charges, setCharges }) => {
   const handleChange = (field: string, value: any) => {
     setCharges((prev) => ({ ...prev, [field]: value }));
   };
-  const currencySymbol = charges.currency === 'USD' ? '$' : '₹';
+  const currencySymbol = getInvoiceCurrencySymbol(charges.currency);
   const addBatch = (productIndex) => {
     const updated = [...products];
 
@@ -223,8 +224,9 @@ const Productsandcharges = ({ products, setProducts, charges, setCharges }) => {
               <th className="border p-2">
                 <div className="flex flex-col gap-1">Rate
                   <select aria-label="Amount Currency" className="border rounded p-1 text-xs font-normal" value={charges.currency || 'INR'} onChange={(e) => handleChange('currency', e.target.value)}>
-                    <option value="INR">Rs (INR)</option>
-                    <option value="USD">USD ($)</option>
+                    {INVOICE_CURRENCY_OPTIONS.map((currency) => (
+                      <option key={currency.value} value={currency.value}>{currency.label}</option>
+                    ))}
                   </select>
                 </div>
               </th>

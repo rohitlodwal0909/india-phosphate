@@ -26,7 +26,6 @@ import ViewPurchaseOrderModal from './ViewPurchaseOrderModal';
 import {
   deletePurchaseOrder,
   getPurchaseOrders,
-  updatePurchaseOrder,
 } from 'src/features/marketing/PurchaseOrderSlice';
 
 interface PurchaseOrderDataType {
@@ -116,16 +115,8 @@ const PurchaseOrderTable = () => {
     }
   };
 
-  const handleUpdate = async (rowdata: PurchaseOrderDataType) => {
-    try {
-      await dispatch(updatePurchaseOrder(rowdata)).unwrap();
-      toast.success('Update Purchase Order Successfully');
-      dispatch(getPurchaseOrders());
-    } catch (err: any) {
-      toast.error(err.message || 'Failed to update entry');
-    } finally {
-      handleModal('edit', false);
-    }
+  const handleUpdate = () => {
+    dispatch(getPurchaseOrders());
   };
 
   const searchInObject = (obj: any, search: string): boolean => {
@@ -372,7 +363,7 @@ const PurchaseOrderTable = () => {
             openModal={modals.edit}
             setOpenModal={() => handleModal('edit', false)}
             selectedRow={selectedRow}
-            handleupdated={handleUpdate}
+            onUpdated={handleUpdate}
           />
         </Portal>
       )}

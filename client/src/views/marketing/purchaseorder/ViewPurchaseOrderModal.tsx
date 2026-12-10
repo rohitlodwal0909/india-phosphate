@@ -3,6 +3,11 @@ import { useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { GetProduct } from 'src/features/master/Product/ProductSlice';
 import { AppDispatch } from 'src/store';
+import {
+  calculatePurchaseOrderLineTotal,
+  formatPurchaseOrderAmount,
+  getPurchaseOrderCurrencyLabel,
+} from 'src/utils/purchaseOrderCurrency';
 
 type Props = {
   placeModal: boolean;
@@ -132,7 +137,9 @@ const ViewPurchaseOrderModal = ({
                   <th className="p-3 text-left">Qty</th>
                   <th className="p-3 text-left">Date</th>
                   <th className="p-3 text-left">Rate</th>
+                  <th className="p-3 text-left">Currency</th>
                   <th className="p-3 text-left">GST</th>
+                  <th className="p-3 text-left">Freight</th>
                   <th className="p-3 text-left">Packing</th>
                   <th className="p-3 text-left">Total</th>
                 </tr>
@@ -157,15 +164,28 @@ const ViewPurchaseOrderModal = ({
                             ))
                           : p.quantity_date || '-'}
                       </td>
-                      <td className="p-3 text-gray-700">{p.rate}</td>
-                      <td className="p-3 text-gray-700">{p.gst}</td>
+                      <td className="p-3 text-gray-700">
+                        {formatPurchaseOrderAmount(p.rate, p.currency)}
+                      </td>
+                      <td className="p-3 text-gray-700">
+                        {getPurchaseOrderCurrencyLabel(p.currency) || '-'}
+                      </td>
+                      <td className="p-3 text-gray-700">{p.gst ? `${p.gst}%` : '0%'}</td>
+                      <td className="p-3 text-gray-700">
+                        {formatPurchaseOrderAmount(p.pro_freight, p.currency)}
+                      </td>
                       <td className="p-3 text-gray-700">{p.packing}</td>
-                      <td className="p-3 text-gray-900 font-semibold">{p.total}</td>
+                      <td className="p-3 text-gray-900 font-semibold">
+                        {formatPurchaseOrderAmount(
+                          calculatePurchaseOrderLineTotal(p),
+                          p.currency,
+                        )}
+                      </td>
                     </tr>
                   ))
                 ) : (
                   <tr>
-                    <td colSpan={8} className="text-center p-4 text-gray-500">
+                    <td colSpan={10} className="text-center p-4 text-gray-500">
                       No Products Found
                     </td>
                   </tr>

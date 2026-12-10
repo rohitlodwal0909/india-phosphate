@@ -56,7 +56,7 @@ function Table() {
         setOnreload(true);
       }
     } catch (err: any) {
-      toast.error(err?.message || 'Failed to update status');
+      toast.error(typeof err === 'string' ? err : err?.message || 'Failed to update status');
     }
   };
 
@@ -128,26 +128,39 @@ function Table() {
       cell: (info) => {
         const rowData = info.row.original;
         const isApproved = rowData.status === 'Approved';
+        const reportItems = Array.isArray(rowData.items) ? rowData.items : [];
+        const hasCompleteParameters =
+          reportItems.length > 0 &&
+          reportItems.every(
+            (item: any) =>
+              String(item.test ?? '').trim() !== '' && String(item.result ?? '').trim() !== '',
+          );
 
         return (
           <div className="flex gap-2 notranslate" translate="no">
-            <Button
-              outline
-              size="xs"
-              className={`rounded-md font-medium
-            ${
-              isApproved
-                ? 'border border-green-600 text-green-600 hover:bg-green-600 hover:text-white'
-                : 'border border-red-600 text-red-600 hover:bg-red-600 hover:text-white'
-            }
-          `}
-              onClick={() => {
-                onhandleStatusChange(rowData);
-                setTimeout(triggerGoogleTranslateRescan, 50);
-              }}
-            >
-              {isApproved ? 'Approved' : 'Not Approved'}
-            </Button>
+            {hasCompleteParameters ? (
+              <Button
+                outline
+                size="xs"
+                className={`rounded-md font-medium
+              ${
+                isApproved
+                  ? 'border border-green-600 text-green-600 hover:bg-green-600 hover:text-white'
+                  : 'border border-red-600 text-red-600 hover:bg-red-600 hover:text-white'
+              }
+            `}
+                onClick={() => {
+                  onhandleStatusChange(rowData);
+                  setTimeout(triggerGoogleTranslateRescan, 50);
+                }}
+              >
+                {isApproved ? 'Approved' : 'Not Approved'}
+              </Button>
+            ) : (
+              <span className="rounded-md border border-gray-300 px-2 py-1 text-xs text-gray-500">
+                {isApproved ? 'Approved' : 'Not Approved'}
+              </span>
+            )}
           </div>
         );
       },

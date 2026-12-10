@@ -7,7 +7,6 @@ import { Button } from 'flowbite-react';
 import {
   createQcReport,
   getProductandSpecification,
-  RawMaterialResult,
 } from 'src/features/Inventorymodule/Qcinventorymodule/QcinventorySlice';
 import { toast } from 'react-toastify';
 import { AppDispatch } from 'src/store';
@@ -21,6 +20,7 @@ const AddReport = () => {
 
   const [specification, setSpecification] = useState<any[]>([]);
   const [localBatch, setLocalBatch] = useState<any>({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   /* ================= FETCH ================= */
   useEffect(() => {
@@ -90,12 +90,18 @@ const AddReport = () => {
 
   /* ================= SUBMIT ================= */
   const handleSubmit = async () => {
-    const isValid = specification.every((row) => row.result && row.result.trim() !== '');
+    const isValid =
+      specification.length > 0 &&
+      specification.every(
+        (row) => String(row.test ?? '').trim() !== '' && String(row.result ?? '').trim() !== '',
+      );
 
     if (!isValid) {
-      toast.error('Please fill all result fields.');
+      toast.error('Add at least one parameter and fill its result before submitting.');
       return;
     }
+
+    if (isSubmitting) return;
 
     const formattedData = specification.map((row) => ({
       test: row.test,
@@ -113,16 +119,14 @@ const AddReport = () => {
     };
 
     try {
-      const response = await dispatch(createQcReport(payload));
-
-      if (RawMaterialResult.rejected.match(response)) {
-        toast.error(response.payload?.message || 'Submission failed');
-      } else {
-        toast.success('QC report submitted successfully');
-        navigate('/inventory/qa-qc-approval');
-      }
-    } catch (error) {
-      toast.error('Unexpected error occurred.');
+      setIsSubmitting(true);
+      await dispatch(createQcReport(payload)).unwrap();
+      toast.success('QC report submitted successfully');
+      navigate('/inventory/qa-qc-approval');
+    } catch (error: any) {
+      toast.error(typeof error === 'string' ? error : error?.message || 'Submission failed');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -242,7 +246,6 @@ const AddReport = () => {
 
         {/* TABLE */}
         {specification.length > 0 && (
-          <>
             <table className="w-full text-sm border border-black my-4">
               <thead>
                 <tr className="bg-gray-100">
@@ -259,7 +262,7 @@ const AddReport = () => {
                     <td className="border border-black px-2 py-2 text-center">{index + 1}</td>
 
                     <td className="border border-black px-2 py-2">
-                      {row.isNew ? (
+                      {row.isNew || !String(row.test ?? '').trim() ? (
                         <input
                           type="text"
                           value={row.test}
@@ -302,18 +305,17 @@ const AddReport = () => {
                 ))}
               </tbody>
             </table>
-
-            <div className="flex justify-end">
-              <Button color="primary" size="xs" onClick={handleAddRow}>
-                Add Row
-              </Button>
-            </div>
-          </>
         )}
 
+        <div className="flex justify-end">
+          <Button type="button" color="primary" size="xs" onClick={handleAddRow}>
+            Add Row
+          </Button>
+        </div>
+
         <div className="flex justify-center mt-4">
-          <Button color="primary" onClick={handleSubmit}>
-            Submit
+          <Button type="button" color="primary" onClick={handleSubmit} disabled={isSubmitting}>
+            {isSubmitting ? 'Submitting...' : 'Submit'}
           </Button>
         </div>
       </div>

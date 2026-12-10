@@ -205,6 +205,17 @@ exports.createQcReport = async (req, res, next) => {
   try {
     const { qc_id, mol_weight, data } = req.body;
     const id = qc_id;
+    if (!Array.isArray(data) || data.length === 0) {
+      const error = new Error("Add at least one QC parameter and its result before submitting the report.");
+      error.status = 400;
+      throw error;
+    }
+    if (data.some((item) => !String(item.test ?? "").trim() || !String(item.result ?? "").trim())) {
+      const error = new Error("Every QC parameter must have a name and a result before submitting the report.");
+      error.status = 400;
+      throw error;
+    }
+
     // 🔹 1️⃣ Check batch exists
     const batch = await Qcbatch.findByPk(id, { transaction });
 
@@ -766,6 +777,14 @@ exports.getCompleteBmrandFinish = async (req, res, next) => {
           [Op.in]: batchId
         }
       },
+      include: [
+        {
+          model: QcReportItem,
+          as: "items",
+          attributes: ["id", "test", "result"],
+          required: false
+        }
+      ],
       order: [["created_at", "DESC"]]
     });
 
@@ -832,6 +851,22 @@ exports.batchStatusChange = async (req, res, next) => {
     }
 
     // Toggle status (Approved ↔ Not Approved)
+    if (batch.status !== "Approved") {
+      const reportItems = await QcReportItem.findAll({
+        where: { report_id: id },
+        attributes: ["test", "result"]
+      });
+      const hasCompleteParameters = reportItems.length > 0 && reportItems.every((item) =>
+        String(item.test ?? "").trim() && String(item.result ?? "").trim()
+      );
+
+      if (!hasCompleteParameters) {
+        return res.status(400).json({
+          message: "Add at least one QC parameter and its result in Add Report before approving this batch."
+        });
+      }
+    }
+
     batch.status = batch.status === "Approved" ? "Not Approved" : "Approved";
     await batch.save();
 

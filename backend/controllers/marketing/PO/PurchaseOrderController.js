@@ -500,16 +500,21 @@ exports.updatePurchaseOrder = async (req, res) => {
           : req.body.products;
     }
 
-    // attach uploaded files to products
-    if (req.files) {
-      products = products.map((p, index) => {
-        const file = req.files[`file_${index}`];
-        if (file) {
-          p.file = file[0].filename;
-        }
-        return p;
-      });
-    }
+    // upload.any() returns an array; keep the existing product file when no replacement is uploaded.
+    products = products.map((p, index) => {
+      const uploadedFile = Array.isArray(req.files)
+        ? req.files.find((file) => file.fieldname === `file_${index}`)
+        : req.files?.[`file_${index}`]?.[0];
+      const existingFile = p.existing_file || (typeof p.file === "string" ? p.file : null);
+
+      if (uploadedFile) {
+        p.file = uploadedFile.filename;
+      } else if (existingFile) {
+        p.file = existingFile;
+      }
+      delete p.existing_file;
+      return p;
+    });
 
     // const uniqepo = await PurchaseOrderModel.findOne({
     //   where: {
@@ -531,7 +536,7 @@ exports.updatePurchaseOrder = async (req, res) => {
       company_address: req.body.company_address,
       delivery_address: req.body.delivery_address,
       customer_name: req.body.customer_name,
-      po_date: req.body.po_date,
+      po_date: req.body.po_date || null,
       destination: req.body.destination,
       po_remark: req.body.po_remark,
 
@@ -559,7 +564,7 @@ exports.updatePurchaseOrder = async (req, res) => {
 
       // ✅ Other
       customise_labels: req.body.customise_labels,
-      expected_delivery_date: req.body.expected_delivery_date,
+      expected_delivery_date: req.body.expected_delivery_date || null,
       priority: req.body.priority
     };
 

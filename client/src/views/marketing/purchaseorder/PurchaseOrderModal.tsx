@@ -14,6 +14,11 @@ import { GetProduct } from 'src/features/master/Product/ProductSlice';
 import { GetPmCode } from 'src/features/master/PmCode/PmCodeSlice';
 import { GetGrade } from 'src/features/master/Grade/GradeSlice';
 import { allUnits } from 'src/utils/AllUnit';
+import {
+  calculatePurchaseOrderLineTotal,
+  getPurchaseOrderCurrencyLabel,
+  purchaseOrderCurrencyOptions,
+} from 'src/utils/purchaseOrderCurrency';
 
 interface PurchaseOrderModalProps {
   openModal: boolean;
@@ -112,28 +117,11 @@ const PurchaseOrderModal: React.FC<PurchaseOrderModalProps> = ({ openModal, setO
   ]);
 
   const handleProductChange = (index: number, field: string, value: any) => {
-    const updated = [...products];
-    updated[index][field] = value;
+    const updated = products.map((product, productIndex) =>
+      productIndex === index ? { ...product, [field]: value } : product,
+    );
 
-    const qty = parseFloat(updated[index].quantity) || 0;
-    const rate = parseFloat(updated[index].rate) || 0;
-    const gst = parseFloat(updated[index].gst) || 0;
-    const pro_freight = parseFloat(updated[index].pro_freight) || 0;
-
-    // Qty × Rate
-    const amount = qty * rate;
-
-    // Amount + Freight
-    const subtotal = amount + pro_freight;
-
-    // GST on Amount + Freight
-    const gstAmount = subtotal * (gst / 100);
-
-    // Final Total
-    const total = subtotal + gstAmount;
-
-    updated[index].total = total.toFixed(2);
-
+    updated[index].total = calculatePurchaseOrderLineTotal(updated[index]);
     setProducts(updated);
   };
 
@@ -144,10 +132,7 @@ const PurchaseOrderModal: React.FC<PurchaseOrderModalProps> = ({ openModal, setO
       quantity_dates.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0),
     );
     product.unit = quantity_dates[0]?.unit || '';
-    const subtotal =
-      (Number(product.quantity) || 0) * (Number(product.rate) || 0) +
-      (Number(product.pro_freight) || 0);
-    product.total = (subtotal + subtotal * ((Number(product.gst) || 0) / 100)).toFixed(2);
+    product.total = calculatePurchaseOrderLineTotal(product);
     updated[index] = product;
     setProducts(updated);
   };
@@ -202,6 +187,7 @@ const PurchaseOrderModal: React.FC<PurchaseOrderModalProps> = ({ openModal, setO
     priority: '',
   });
   const [createCustomer, setCreateCustomer] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
   const handleChange = (e: any) => {
     const { name, value, type, checked } = e.target;
@@ -229,6 +215,7 @@ const PurchaseOrderModal: React.FC<PurchaseOrderModalProps> = ({ openModal, setO
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
 
     if (
       !formData.po_no ||
@@ -239,21 +226,26 @@ const PurchaseOrderModal: React.FC<PurchaseOrderModalProps> = ({ openModal, setO
     }
 
     try {
+      setSubmitting(true);
       const payload = new FormData();
 
       /* ================= BASIC ================= */
       payload.append('po_no', formData.po_no);
       payload.append('company_id', formData.company_id);
-      payload.append('po_date', formData.po_date);
+      if (formData.po_date) payload.append('po_date', formData.po_date);
       payload.append('destination', formData.destination);
       payload.append('po_remark', formData.po_remark);
 
       payload.append('company_address', formData.company_address);
+      payload.append('company_name', formData.company_name || '');
+      payload.append('gstin', formData.gstin || '');
       payload.append('delivery_address', formData.delivery_address);
       payload.append('customer_name', formData.customer_name);
       payload.append('freight', formData.freight);
       payload.append('payment_terms', formData.payment_terms);
-      payload.append('expected_delivery_date', formData.expected_delivery_date);
+      if (formData.expected_delivery_date) {
+        payload.append('expected_delivery_date', formData.expected_delivery_date);
+      }
       payload.append('priority', formData.priority);
 
       /* ================= EXTRA ================= */
@@ -308,9 +300,11 @@ const PurchaseOrderModal: React.FC<PurchaseOrderModalProps> = ({ openModal, setO
       setOpenModal(false);
     } catch (error: any) {
       // ✅ Backend message show
-      toast.error(error?.message || error?.response?.data?.message || 'Something went wrong ❌');
+      toast.error((typeof error === 'string' ? error : error?.message || error?.response?.data?.message) || 'Something went wrong ❌');
 
       console.error(error);
+    } finally {
+      setSubmitting(false);
     }
   };
   // const grades = ['IP', 'BP', 'EP', 'USP', 'FCC', 'HIS'];
@@ -472,6 +466,7 @@ const PurchaseOrderModal: React.FC<PurchaseOrderModalProps> = ({ openModal, setO
                     <input
                       type="number"
                       min={0}
+                      step="any"
                       placeholder="Quantity"
                       className="min-w-0 rounded-md border border-gray-300 px-3 py-2 text-sm"
                       value={entry.quantity}
@@ -543,12 +538,14 @@ const PurchaseOrderModal: React.FC<PurchaseOrderModalProps> = ({ openModal, setO
 
               {/* Rate */}
               <div className="col-span-2">
-                <Label value="Rate" />
+                <Label
+                  value={`Rate${product.currency ? ` (${getPurchaseOrderCurrencyLabel(product.currency)})` : ''}`}
+                />
 
                 <TextInput
                   type="number"
                   min={0}
-                  step="0.01"
+                  step="any"
                   placeholder="Rate"
                   value={product.rate}
                   onChange={(e) => {
@@ -563,13 +560,16 @@ const PurchaseOrderModal: React.FC<PurchaseOrderModalProps> = ({ openModal, setO
               <div className="col-span-2">
                 <Label value="Currency" />
                 <select
-                  name="currency"
                   className="w-full border border-gray-500 p-2 rounded-md"
-                  onChange={handleChange}
+                  value={product.currency}
+                  onChange={(e) => handleProductChange(index, 'currency', e.target.value)}
                 >
                   <option value="">Select Currency</option>
-                  <option value="rs">RS</option>
-                  <option value="usd">USD</option>
+                  {purchaseOrderCurrencyOptions.map((currency) => (
+                    <option key={currency.value} value={currency.value}>
+                      {currency.label}
+                    </option>
+                  ))}
                 </select>
               </div>
               {/* GST */}
@@ -582,16 +582,17 @@ const PurchaseOrderModal: React.FC<PurchaseOrderModalProps> = ({ openModal, setO
               </div>
 
               <div className="col-span-2">
-                <Label value="Freight" />
+                <Label
+                  value={`Freight${product.currency ? ` (${getPurchaseOrderCurrencyLabel(product.currency)})` : ''}`}
+                />
                 <TextInput
-                  type="text"
-                  name="pro_freight"
+                  type="number"
+                  min={0}
+                  step="any"
                   value={product.pro_freight}
                   onChange={(e) => {
-                    let value = e.target.value;
-
-                    if (value.includes('-')) return;
-
+                    const value = e.target.value;
+                    if (Number(value) < 0) return;
                     handleProductChange(index, 'pro_freight', value);
                   }}
                 />
@@ -600,7 +601,7 @@ const PurchaseOrderModal: React.FC<PurchaseOrderModalProps> = ({ openModal, setO
               {/* Total */}
               <div className="col-span-2">
                 <Label value="Total" />
-                <TextInput value={product.total} readOnly />
+                <TextInput value={product.total ?? ''} readOnly />
               </div>
               {/* Packing */}
               <div className="col-span-4">
@@ -856,8 +857,8 @@ const PurchaseOrderModal: React.FC<PurchaseOrderModalProps> = ({ openModal, setO
             <Button color="gray" onClick={() => setOpenModal(false)}>
               Cancel
             </Button>
-            <Button type="submit" color="primary" isProcessing={false}>
-              Submit
+            <Button type="submit" color="primary" isProcessing={submitting} disabled={submitting}>
+              {submitting ? 'Submitting...' : 'Submit'}
             </Button>
           </div>
         </form>

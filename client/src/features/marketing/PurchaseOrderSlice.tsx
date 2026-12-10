@@ -76,13 +76,19 @@ export const addPurchaseOrder = createAsyncThunk(
 
 export const updatePurchaseOrder = createAsyncThunk(
   'purchaseOrder/update',
-  async ({ id, data }: any) => {
-    const response = await axiosInstance.put(`/update-purchase-order/${id}`, data, {
-      headers: {
-        'Content-Type': 'multipart/form-data',
-      },
-    });
-    return response.data;
+  async ({ id, data }: any, { rejectWithValue }) => {
+    try {
+      const response = await axiosInstance.put(`/update-purchase-order/${id}`, data, {
+        headers: {
+          'Content-Type': 'multipart/form-data',
+        },
+      });
+      return response.data;
+    } catch (error: any) {
+      return rejectWithValue(
+        error.response?.data?.message || error.message || 'Failed to update purchase order.',
+      );
+    }
   },
 );
 
