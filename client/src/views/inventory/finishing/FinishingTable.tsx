@@ -132,7 +132,10 @@ function FinishingTable() {
         : null;
       let rmCodes: string[] = [];
       try {
-        rmCodes = JSON.parse(production?.rm_code || '[]');
+        const parsedRmCodes = JSON.parse(production?.rm_code || '[]');
+        rmCodes = (Array.isArray(parsedRmCodes) ? parsedRmCodes : [parsedRmCodes])
+          .filter((code) => code !== null && code !== undefined)
+          .map((code) => String(code).toLowerCase());
       } catch {}
 
       const quantities =
@@ -163,7 +166,7 @@ function FinishingTable() {
       // ✅ Agar matchedBatch nahi mila, tab bhi baaki fields pe search kaam karega
       return (
         batchNumber.includes(keyword) ||
-        rmCodes.some((code) => code.toLowerCase().includes(keyword)) ||
+        rmCodes.some((code) => code.includes(keyword)) ||
         quantities.some((qty) => qty.includes(keyword)) ||
         finishQty.includes(keyword) ||
         unfinishQty.includes(keyword)
@@ -261,22 +264,16 @@ function FinishingTable() {
 
     columnHelper.accessor('finish_quantity', {
       cell: (info) => {
-        const productionResults = info?.row?.original?.production_results ?? [];
-
-        const totalFinishQty = productionResults.reduce((total, result) => {
-          const entries = Array.isArray(result?.finishing_entries) ? result.finishing_entries : [];
-
-          return (
-            total +
-            entries.reduce((sum, entry) => {
-              const finishQties = Array.isArray(entry?.FinishQties) ? entry.FinishQties : [];
-
-              return (
-                sum + finishQties.reduce((qty, item) => qty + (Number(item?.finishing_qty) || 0), 0)
-              );
-            }, 0)
-          );
-        }, 0);
+        // Finishing entries belong to the batch and are repeated on every
+        // production result. Use the same first entry that EditFinishingModal
+        // loads, and sum its rows once to avoid multiplying by RM/PM rows.
+        const finishingEntry = info?.row?.original?.production_results?.[0]?.finishing_entries?.[0];
+        const finishQties = Array.isArray(finishingEntry?.FinishQties)
+          ? finishingEntry.FinishQties
+          : [];
+        const totalFinishQty = finishQties.length
+          ? finishQties.reduce((total, item) => total + (Number(item?.finishing_qty) || 0), 0)
+          : Number(finishingEntry?.total_finishing_qty || finishingEntry?.finish_quantity || 0);
 
         return (
           <span className="bg-blue-100 text-blue-800 text-xs px-2 py-0.5 rounded">
