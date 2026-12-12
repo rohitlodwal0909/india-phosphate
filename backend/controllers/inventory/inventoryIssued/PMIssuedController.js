@@ -110,14 +110,36 @@ exports.getBatches = async (req, res, next) => {
         }
       ]
       }),
-      PMIssueModel.findAll({ attributes: ["batch_id"], raw: true })
+      PMIssueModel.findAll({ attributes: ["batch_id", "pm_id", "quantity", "return_bag"], raw: true })
     ]);
 
-    const issuedBatchIds = new Set(issuedRows.map((row) => Number(row.batch_id)));
-    const batchesWithIssueStatus = batches.map((batch) => ({
-      ...batch.toJSON(),
-      is_issued: issuedBatchIds.has(Number(batch.id))
-    }));
+    const issuedByBatchAndPM = new Map();
+    issuedRows.forEach((issue) => {
+      const key = `${Number(issue.batch_id)}:${Number(issue.pm_id)}`;
+      const netIssuedQuantity = Math.max(0, Number(issue.quantity || 0) - Number(issue.return_bag || 0));
+      issuedByBatchAndPM.set(key, (issuedByBatchAndPM.get(key) || 0) + netIssuedQuantity);
+    });
+
+    const batchesWithIssueStatus = batches.map((batch) => {
+      const batchJSON = batch.toJSON();
+      const productionResults = Array.isArray(batchJSON.production_results)
+        ? batchJSON.production_results
+        : batchJSON.production_results ? [batchJSON.production_results] : [];
+      const remainingResults = productionResults.map((result) => {
+        const issuedQuantity = issuedByBatchAndPM.get(`${Number(batch.id)}:${Number(result.pm_code)}`) || 0;
+        const totalQuantity = Number(result.pm_quantity || 0);
+        return {
+          ...result,
+          remaining_quantity: Math.max(0, totalQuantity - issuedQuantity)
+        };
+      });
+
+      return {
+        ...batchJSON,
+        production_results: remainingResults,
+        is_issued: remainingResults.length > 0 && remainingResults.every((result) => result.remaining_quantity <= 0)
+      };
+    });
 
     return res.status(200).json({
       message: "Batches fetched successfully.",

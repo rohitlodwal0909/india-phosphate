@@ -12,6 +12,7 @@ const PackingRecord = ({ bmr, data, isReadOnly }) => {
   const { id } = useParams();
 
   const [rows, setRows] = useState([{ gross: '', tare: '', net: 0 }]);
+  const emptyRows = [{ gross: '', tare: '', net: 0 }];
 
   // ADD ROW
   const addRow = () => {
@@ -31,29 +32,31 @@ const PackingRecord = ({ bmr, data, isReadOnly }) => {
     timeTo: '',
   });
   useEffect(() => {
-    if (data) {
-      setForm({
-        id: data.id,
-        date: data.date || '',
-        timeFrom: data.time_from || '',
-        timeTo: data.time_to || '',
-      });
+    setForm({
+      id: data?.id || null,
+      date: data?.date || '',
+      timeFrom: data?.time_from || '',
+      timeTo: data?.time_to || '',
+    });
 
-      if (data.packing_weights) {
-        const parsedWeights =
-          typeof data.packing_weights === 'string'
-            ? JSON.parse(data.packing_weights)
-            : data.packing_weights;
-
-        setRows(
-          parsedWeights.map((row) => ({
-            gross: row.gross || '',
-            tare: row.tare || '',
-            net: row.net || 0,
-          })),
-        );
+    let parsedWeights: any = data?.packing_weights;
+    if (typeof parsedWeights === 'string') {
+      try {
+        parsedWeights = parsedWeights.trim() ? JSON.parse(parsedWeights) : [];
+      } catch {
+        parsedWeights = [];
       }
     }
+
+    setRows(
+      Array.isArray(parsedWeights) && parsedWeights.length
+        ? parsedWeights.map((row) => ({
+            gross: row?.gross ?? '',
+            tare: row?.tare ?? '',
+            net: row?.net ?? 0,
+          }))
+        : emptyRows,
+    );
   }, [data]);
 
   // HANDLE CHANGE + AUTO CALC

@@ -51,10 +51,10 @@ const PmIssuedAdd: React.FC<PmIssuedAddProps> = ({ openModal, setOpenModal }) =>
     })) || [];
 
   const pmOptions =
-    rmList?.map((item) => ({
+    rmList?.filter((item) => Number(item.remaining_quantity ?? item.rm_quantity) > 0).map((item) => ({
       value: item.rm_code,
       label: item.rmcodes?.rm_code,
-      maxQty: Number(item.rm_quantity),
+      maxQty: Number(item.remaining_quantity ?? item.rm_quantity),
     })) || [];
 
   // ✅ Submit

@@ -48,16 +48,14 @@ exports.getStoreEquipment = async (req, res, next) => {
         (sum, i) => sum + Number(i.return_equipment || 0),
         0
       );
-      const outstandingIssue = eq.issuedEquipments.some(
-        (issue) => Number(issue.quantity || 0) > Number(issue.return_equipment || 0)
-      );
+      const totalQuantity = grnTotal + openingQty - issuedTotal + returnedTotal;
 
       return {
         id: eq.id,
         name: eq.name,
         unit: eq.grnEntries[0]?.unit || eq?.unit,
-        total_quantity: grnTotal + openingQty - issuedTotal + returnedTotal,
-        is_issued: outstandingIssue
+        total_quantity: totalQuantity,
+        is_issued: totalQuantity <= 0
       };
     });
 

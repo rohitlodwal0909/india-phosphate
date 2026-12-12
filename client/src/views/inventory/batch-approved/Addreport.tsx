@@ -25,6 +25,9 @@ const AddReport = () => {
   /* ================= FETCH ================= */
   useEffect(() => {
     if (id) {
+      setSpecification([]);
+      setLocalBatch({});
+      setIsInitialized(false);
       dispatch(getProductandSpecification(id));
     }
   }, [dispatch, id]);

@@ -52,7 +52,11 @@ const columnHelper = createColumnHelper<PaginationTableType>();
 function ProductionInventoryTable() {
   const parseProduction = (raw: any) => {
     try {
-      return Array.isArray(raw) ? raw : JSON.parse(raw || '[]');
+      const parsed =
+        Array.isArray(raw) || (raw && typeof raw === 'object')
+          ? raw
+          : JSON.parse(raw || '[]');
+      return Array.isArray(parsed) ? parsed : parsed && typeof parsed === 'object' ? [parsed] : [];
     } catch {
       return [];
     }
@@ -121,31 +125,34 @@ function ProductionInventoryTable() {
   };
 
   const filteredData = useMemo(() => {
-    if (!searchText) return qcproductiondata;
+    const rows = Array.isArray(qcproductiondata) ? qcproductiondata : [];
+    if (!searchText) return rows;
 
     const keyword = searchText.toLowerCase();
 
-    return qcproductiondata?.filter((item) => {
-      const batch = item?.qc_batch_number?.toString().toLowerCase();
-      const prod = item?.production_results?.[0] || {};
+    const matchesKeyword = (value: any) =>
+      value != null && String(value).toLowerCase().includes(keyword);
 
-      // Parse RM codes
-      let rmCodes = [];
-      try {
-        const raw = prod?.rm_code;
-        rmCodes = Array.isArray(raw) ? raw : JSON.parse(raw || '[]');
-      } catch {}
+    return rows.filter((item) => {
+      const productionResults = parseProduction(item?.production_results);
 
-      // Split quantity and unit
-      const qtyList = prod?.quantity?.toString().split(',') || [];
-      const unitList = prod?.unit?.toString().split(',') || [];
-
-      // Match any
       return (
-        batch?.includes(keyword) ||
-        rmCodes.some((code) => code.toLowerCase().includes(keyword)) ||
-        qtyList.some((q) => q.toLowerCase().includes(keyword)) ||
-        unitList.some((u) => u.toLowerCase().includes(keyword))
+        [item?.qc_batch_number, item?.product_name, item?.priority].some(matchesKeyword) ||
+        productionResults.some((production) =>
+          [
+            production?.rmcodes?.rm_code,
+            production?.rm_code,
+            production?.rm_quantity,
+            production?.rm_unit,
+            production?.quantity,
+            production?.unit,
+            production?.pmcodes?.name,
+            production?.pm_code,
+            production?.pm_quantity,
+            production?.pm_unit,
+            production?.equipment?.name,
+          ].some(matchesKeyword),
+        )
       );
     });
   }, [qcproductiondata, searchText]);

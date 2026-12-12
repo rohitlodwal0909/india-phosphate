@@ -377,17 +377,25 @@ const QcinventorySlice = createSlice({
         state.loading = false;
         state.error = action.payload || action.error.message || null;
       })
-      .addCase(getProductandSpecification.pending, (state) => {
+      .addCase(getProductandSpecification.pending, (state, action) => {
         state.loading = true;
         state.error = null;
+        state.productSpecification = null;
+        state.currentRequestId = action.meta.requestId;
       })
       .addCase(getProductandSpecification.fulfilled, (state, action) => {
-        state.loading = false;
-        state.productSpecification = action.payload;
+        if (state.currentRequestId === action.meta.requestId) {
+          state.loading = false;
+          state.productSpecification = action.payload;
+          state.currentRequestId = null;
+        }
       })
       .addCase(getProductandSpecification.rejected, (state, action) => {
-        state.loading = false;
-        state.error = action.payload || action.error.message || null;
+        if (state.currentRequestId === action.meta.requestId) {
+          state.loading = false;
+          state.error = action.payload || action.error.message || null;
+          state.currentRequestId = null;
+        }
       })
 
       .addCase(getQcreport.pending, (state) => {
