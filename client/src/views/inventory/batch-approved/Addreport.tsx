@@ -16,7 +16,16 @@ const AddReport = () => {
   const dispatch = useDispatch<AppDispatch>();
   const navigate = useNavigate();
 
-  const { batch, formula } = useSelector((state: any) => state.qcinventory.productSpecification);
+  const productSpecification = useSelector(
+    (state: any) => state.qcinventory?.productSpecification,
+  );
+  const productSpecificationId = useSelector(
+    (state: any) => state.qcinventory?.productSpecificationId,
+  );
+  const isCurrentBatchLoaded =
+    Boolean(id) && productSpecificationId === id && Boolean(productSpecification);
+  const batch = isCurrentBatchLoaded ? productSpecification?.batch : null;
+  const formula = isCurrentBatchLoaded ? productSpecification?.formula : null;
 
   const [specification, setSpecification] = useState<any[]>([]);
   const [localBatch, setLocalBatch] = useState<any>({});
@@ -35,8 +44,29 @@ const AddReport = () => {
   const [isInitialized, setIsInitialized] = useState(false);
 
   useEffect(() => {
+    if (!id || productSpecificationId !== id) return;
     if (isInitialized) return;
-    if (batch?.items?.length > 0) {
+    if (formula?.specification?.length > 0) {
+      const savedResults = new Map(
+        (Array.isArray(batch?.items) ? batch.items : []).map((item: any) => [
+          `${String(item.test ?? '').trim().toLocaleLowerCase()}\u0000${String(item.specification ?? '').trim().toLocaleLowerCase()}`,
+          item.result ?? '',
+        ]),
+      );
+      setSpecification(
+        formula.specification.map((item: any) => ({
+          test: item.test,
+          specification: item.specification,
+          result:
+            savedResults.get(
+              `${String(item.test ?? '').trim().toLocaleLowerCase()}\u0000${String(item.specification ?? '').trim().toLocaleLowerCase()}`,
+            ) ?? '',
+          isNew: false,
+        })),
+      );
+      setIsInitialized(true);
+    } else if (batch?.items?.length > 0) {
+      // Keep historical report parameters visible if the product has no Formula master entry.
       setSpecification(
         batch.items.map((item: any) => ({
           test: item.test,
@@ -46,25 +76,14 @@ const AddReport = () => {
         })),
       );
       setIsInitialized(true);
-    } else if (formula?.specification?.length > 0) {
-      setSpecification(
-        formula.specification.map((item: any) => ({
-          test: item.test,
-          specification: item.specification,
-          result: '',
-          isNew: false,
-        })),
-      );
-
-      setIsInitialized(true);
     }
-  }, [batch, formula, isInitialized]);
+  }, [batch, formula, id, isInitialized, productSpecificationId]);
 
   useEffect(() => {
-    if (batch) {
+    if (productSpecificationId === id && batch) {
       setLocalBatch(batch);
     }
-  }, [batch]);
+  }, [batch, id, productSpecificationId]);
 
   /* ================= ADD ROW ================= */
   const handleAddRow = () => {
@@ -317,7 +336,12 @@ const AddReport = () => {
         </div>
 
         <div className="flex justify-center mt-4">
-          <Button type="button" color="primary" onClick={handleSubmit} disabled={isSubmitting}>
+          <Button
+            type="button"
+            color="primary"
+            onClick={handleSubmit}
+            disabled={isSubmitting || !isCurrentBatchLoaded}
+          >
             {isSubmitting ? 'Submitting...' : 'Submit'}
           </Button>
         </div>

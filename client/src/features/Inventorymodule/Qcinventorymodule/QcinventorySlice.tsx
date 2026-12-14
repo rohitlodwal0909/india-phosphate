@@ -10,6 +10,7 @@ type QCState = {
   qcdata: any;
   qcbatchdata: any;
   productSpecification: any;
+  productSpecificationId: string | null;
   approveResult: any;
   rejectResult: any;
   holdResult: any;
@@ -29,6 +30,7 @@ const initialState: QCState = {
   qcdata: [],
   qcbatchdata: [],
   productSpecification: [],
+  productSpecificationId: null,
   approveResult: null,
   rejectResult: null,
   holdResult: null,
@@ -381,12 +383,14 @@ const QcinventorySlice = createSlice({
         state.loading = true;
         state.error = null;
         state.productSpecification = null;
+        state.productSpecificationId = action.meta.arg;
         state.currentRequestId = action.meta.requestId;
       })
       .addCase(getProductandSpecification.fulfilled, (state, action) => {
         if (state.currentRequestId === action.meta.requestId) {
           state.loading = false;
           state.productSpecification = action.payload;
+          state.productSpecificationId = action.meta.arg;
           state.currentRequestId = null;
         }
       })
@@ -394,6 +398,7 @@ const QcinventorySlice = createSlice({
         if (state.currentRequestId === action.meta.requestId) {
           state.loading = false;
           state.error = action.payload || action.error.message || null;
+          state.productSpecification = null;
           state.currentRequestId = null;
         }
       })
