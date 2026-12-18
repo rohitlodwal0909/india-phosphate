@@ -370,6 +370,16 @@ exports.getIssueFM = async (req, res, next) => {
       };
     });
 
+    // The API returns one row per batch, so order batches by their newest
+    // individual FM issue instead of the batch's creation date.
+    const getLatestIssuedAt = (batch) =>
+      (batch.finishing?.FMIssuedModels || []).reduce((latest, item) => {
+        const issuedAt = new Date(item.created_at).getTime();
+        return Number.isFinite(issuedAt) && issuedAt > latest ? issuedAt : latest;
+      }, 0);
+
+    formattedData.sort((a, b) => getLatestIssuedAt(b) - getLatestIssuedAt(a));
+
     res.status(200).json({
       message: "Issued FM Fetched",
       data: formattedData
