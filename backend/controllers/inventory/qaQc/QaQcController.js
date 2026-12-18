@@ -217,7 +217,13 @@ exports.createQcReport = async (req, res, next) => {
     }
 
     // 🔹 1️⃣ Check batch exists
-    const batch = await Qcbatch.findByPk(id, { transaction });
+    // Serialize report submissions for this batch. Without the row lock, two
+    // overlapping requests can both observe no report items and insert a full
+    // duplicate set before either transaction commits.
+    const batch = await Qcbatch.findByPk(id, {
+      transaction,
+      lock: transaction.LOCK.UPDATE
+    });
 
     if (!batch) {
       throw new Error("QC Batch not found");

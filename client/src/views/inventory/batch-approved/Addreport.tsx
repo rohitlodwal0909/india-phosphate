@@ -2,7 +2,7 @@ import CardBox from '../../../components/shared/CardBox';
 import logoimg from '../../../assets/logoimg.png';
 import { useNavigate, useParams } from 'react-router';
 import { useDispatch, useSelector } from 'react-redux';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from 'flowbite-react';
 import {
   createQcReport,
@@ -30,6 +30,7 @@ const AddReport = () => {
   const [specification, setSpecification] = useState<any[]>([]);
   const [localBatch, setLocalBatch] = useState<any>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const submitInProgress = useRef(false);
 
   /* ================= FETCH ================= */
   useEffect(() => {
@@ -123,7 +124,9 @@ const AddReport = () => {
       return;
     }
 
-    if (isSubmitting) return;
+    // State updates are asynchronous, so use a ref to block rapid repeat clicks
+    // before React has rendered the disabled button.
+    if (submitInProgress.current) return;
 
     const formattedData = specification.map((row) => ({
       test: row.test,
@@ -141,6 +144,7 @@ const AddReport = () => {
     };
 
     try {
+      submitInProgress.current = true;
       setIsSubmitting(true);
       await dispatch(createQcReport(payload)).unwrap();
       toast.success('QC report submitted successfully');
@@ -148,6 +152,7 @@ const AddReport = () => {
     } catch (error: any) {
       toast.error(typeof error === 'string' ? error : error?.message || 'Submission failed');
     } finally {
+      submitInProgress.current = false;
       setIsSubmitting(false);
     }
   };
