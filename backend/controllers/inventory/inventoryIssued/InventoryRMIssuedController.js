@@ -130,7 +130,8 @@ exports.getStoreRM = async (req, res, next) => {
       const issuedTotal = stock?.issues.reduce((sum, item) => sum + Number(item.quantity || 0), 0) || 0;
       const returnedTotal = stock?.returns.reduce((sum, item) => sum + Number(item.quantity || 0), 0) || 0;
       const transferredTotal = stock?.transfers.reduce((sum, item) => sum + Number(item.quantity || 0), 0) || 0;
-      const totalQuantity = openingQty + grnTotal - issuedTotal + returnedTotal - transferredTotal;
+      const balance = openingQty + grnTotal - issuedTotal + returnedTotal - transferredTotal;
+      const totalQuantity = Math.max(0, balance);
 
       return {
         id: eq.id,

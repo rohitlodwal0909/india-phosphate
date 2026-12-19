@@ -71,7 +71,7 @@ const CurrentStocks = ({ openModal, setOpenModal }: Props) => {
                   <button key={item.id} type="button" onClick={() => setSelectedRM(item)} className="border p-3 sm:p-4 rounded-md bg-gray-50 text-left hover:border-primary hover:bg-white focus:outline-none focus:ring-2 focus:ring-primary">
                     <span className="block text-sm font-medium text-gray-700 mb-1">{item.name}</span>
                     {item.code && <span className="block text-xs text-gray-500">{item.code}</span>}
-                    <span className="block text-gray-900 font-semibold">Available: {item.total_quantity ?? 0} {item.unit || ''}</span>
+                    <span className="block text-gray-900 font-semibold">Available: {Math.max(0, Number(item.total_quantity) || 0)} {item.unit || ''}</span>
                     <span className="mt-1 block text-xs font-medium text-primary">Click to view batch stock tracking</span>
                   </button>
                 ))
