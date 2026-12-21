@@ -36,6 +36,11 @@ interface PurchaseOrderDataType {
   id: number;
   user_id: number;
   po_no: string;
+  company_name?: string;
+  customer_name?: string;
+  work_order_no?: string;
+  grade?: string;
+  quantity?: string | number;
   workNo?: {
     id: number;
     work_order_no: string;
@@ -86,6 +91,9 @@ const collectSearchableText = (value: any): string => {
   return String(value);
 };
 
+const normalizeSearchText = (value: string): string =>
+  value.normalize('NFKC').replace(/\s+/g, ' ').trim().toLowerCase();
+
 const columnHelper = createColumnHelper<PurchaseOrderDataType>();
 
 const ViewWorkOrderTable = () => {
@@ -111,8 +119,9 @@ const ViewWorkOrderTable = () => {
 
   const remarkPermission = logindata?.admin?.id === 5;
 
-  const [data, setData] = useState<PurchaseOrderDataType[]>([]);
   const [searchText, setSearchText] = useState('');
+
+  const data: PurchaseOrderDataType[] = Array.isArray(purchaseOrders) ? purchaseOrders : [];
 
   const [modals, setModals] = useState({
     add: false,
@@ -133,10 +142,6 @@ const ViewWorkOrderTable = () => {
   }, [logindata, selectedIconId]);
 
   useEffect(() => {
-    setData(Array.isArray(purchaseOrders) ? purchaseOrders : []);
-  }, [purchaseOrders]);
-
-  useEffect(() => {
     dispatch(getPurchaseOrders());
     dispatch(GetProduct());
   }, [dispatch]);
@@ -148,19 +153,31 @@ const ViewWorkOrderTable = () => {
   };
 
   const filteredData = useMemo(() => {
-    const search = searchText.trim().toLowerCase();
+    const search = normalizeSearchText(searchText);
     if (!search) return data;
 
     return data.filter((item) => {
       const productValues = parseProducts(item).flatMap((product: any) => [
         productMap[product.product_id],
+        product.product_name,
+        product.name,
         product.grade,
         product.quantity,
         product.quantity != null ? `${product.quantity} KG` : '',
       ]);
-      const searchableText = [collectSearchableText(item), ...productValues]
-        .join(' ')
-        .toLowerCase();
+      const searchableText = normalizeSearchText(
+        [
+          collectSearchableText(item),
+          item.company_name,
+          item.customer_name,
+          item.work_order_no,
+          item.grade,
+          item.quantity,
+          ...productValues,
+        ]
+          .map((value) => String(value ?? ''))
+          .join(' '),
+      );
 
       return searchableText.includes(search);
     });
