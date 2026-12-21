@@ -64,6 +64,19 @@ const getPriorityColor = (priority: string) => {
   }
 };
 
+const parseProducts = (product: any) => {
+  const products = product?.products;
+  if (!products) return [];
+
+  try {
+    const parsedProducts = typeof products === 'string' ? JSON.parse(products) : products;
+    return Array.isArray(parsedProducts) ? parsedProducts : [];
+  } catch (err) {
+    console.error('Invalid products JSON', err);
+    return [];
+  }
+};
+
 const columnHelper = createColumnHelper<PurchaseOrderDataType>();
 
 const ViewWorkOrderTable = () => {
@@ -126,17 +139,33 @@ const ViewWorkOrderTable = () => {
   };
 
   const filteredData = useMemo(() => {
-    if (!searchText) return data;
-
-    const search = searchText.toLowerCase();
+    const search = searchText.trim().toLowerCase();
+    if (!search) return data;
 
     return data.filter((item) => {
-      return (
-        item.po_no?.toLowerCase().includes(search) ||
-        item.product_name?.toLowerCase().includes(search)
+      const productValues = parseProducts(item).flatMap((product: any) => [
+        productMap[product.product_id],
+        product.grade,
+        product.quantity,
+        product.quantity != null ? `${product.quantity} KG` : '',
+      ]);
+      const searchableValues = [
+        item.po_no,
+        item.workNo?.work_order_no,
+        item.customers?.company_name,
+        item.product_name,
+        item.priority,
+        item.workNo?.department,
+        item.workNo?.department_remark,
+        item.workNo?.status,
+        ...productValues,
+      ];
+
+      return searchableValues.some((value) =>
+        String(value ?? '').toLowerCase().includes(search),
       );
     });
-  }, [data, searchText]);
+  }, [data, productMap, searchText]);
 
   const handleApprove = async (row: PurchaseOrderDataType, status: string) => {
     try {
@@ -157,18 +186,6 @@ const ViewWorkOrderTable = () => {
 
   const handlePasswordSuccess = () => {
     handleModal('view', true, selectedRow || undefined);
-  };
-
-  const parseProducts = (product: any) => {
-    const products = product?.products || {};
-    if (!products) return [];
-
-    try {
-      return typeof products === 'string' ? JSON.parse(products) : products;
-    } catch (err) {
-      console.error('Invalid products JSON', err);
-      return [];
-    }
   };
 
   const columns = useMemo(
