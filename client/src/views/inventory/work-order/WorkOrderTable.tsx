@@ -77,6 +77,15 @@ const parseProducts = (product: any) => {
   }
 };
 
+const collectSearchableText = (value: any): string => {
+  if (value == null) return '';
+  if (Array.isArray(value)) return value.map(collectSearchableText).join(' ');
+  if (typeof value === 'object') {
+    return Object.values(value).map(collectSearchableText).join(' ');
+  }
+  return String(value);
+};
+
 const columnHelper = createColumnHelper<PurchaseOrderDataType>();
 
 const ViewWorkOrderTable = () => {
@@ -149,21 +158,11 @@ const ViewWorkOrderTable = () => {
         product.quantity,
         product.quantity != null ? `${product.quantity} KG` : '',
       ]);
-      const searchableValues = [
-        item.po_no,
-        item.workNo?.work_order_no,
-        item.customers?.company_name,
-        item.product_name,
-        item.priority,
-        item.workNo?.department,
-        item.workNo?.department_remark,
-        item.workNo?.status,
-        ...productValues,
-      ];
+      const searchableText = [collectSearchableText(item), ...productValues]
+        .join(' ')
+        .toLowerCase();
 
-      return searchableValues.some((value) =>
-        String(value ?? '').toLowerCase().includes(search),
-      );
+      return searchableText.includes(search);
     });
   }, [data, productMap, searchText]);
 
