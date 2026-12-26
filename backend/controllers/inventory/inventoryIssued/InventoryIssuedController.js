@@ -70,10 +70,16 @@ exports.getStoreEquipment = async (req, res, next) => {
 
 exports.saveIssuedEquipment = async (req, res, next) => {
   try {
+    const quantity = Number(req.body.quantity);
+    if (!Number.isFinite(quantity) || quantity <= 0) {
+      return res.status(400).json({ message: "Enter a valid quantity greater than 0" });
+    }
+
     const { entry_date, entry_time } = getISTDateTime();
 
     const data = await EquipmentIssueModel.create({
       ...req.body,
+      quantity,
       date: entry_date + entry_time
     });
     res.status(201).json({
@@ -122,6 +128,10 @@ exports.deleteIssuedEquipment = async (req, res, next) => {
 exports.updateIssuedEquipment = async (req, res, next) => {
   try {
     const { id, quantity, note, type, person_name } = req.body;
+    const parsedQuantity = Number(quantity);
+    if (!Number.isFinite(parsedQuantity) || parsedQuantity <= 0) {
+      return res.status(400).json({ message: "Enter a valid quantity greater than 0" });
+    }
 
     const entry = await EquipmentIssueModel.findByPk(id);
 
@@ -132,7 +142,7 @@ exports.updateIssuedEquipment = async (req, res, next) => {
     }
 
     await entry.update({
-      quantity,
+      quantity: parsedQuantity,
       note,
       type,
       person_name
@@ -150,6 +160,10 @@ exports.updateIssuedEquipment = async (req, res, next) => {
 exports.returnEquipment = async (req, res, next) => {
   try {
     const { id, return_equipment, returned_by } = req.body;
+    const parsedReturnQuantity = Number(return_equipment);
+    if (!Number.isFinite(parsedReturnQuantity) || parsedReturnQuantity < 0) {
+      return res.status(400).json({ message: "Enter a valid returned quantity" });
+    }
 
     const entry = await EquipmentIssueModel.findByPk(id);
 
@@ -160,24 +174,24 @@ exports.returnEquipment = async (req, res, next) => {
     }
 
     // total issued quantity
-    const issuedQty = entry.quantity;
-    const alreadyReturned = entry.return_equipment || 0;
+    const issuedQty = Number(entry.quantity);
+    const alreadyReturned = Number(entry.return_equipment || 0);
 
     // validation
-    if (return_equipment < alreadyReturned) {
+    if (parsedReturnQuantity < alreadyReturned) {
       return res.status(400).json({
         message:
           "Returned quantity cannot be less than already returned quantity"
       });
     }
 
-    if (return_equipment > issuedQty) {
+    if (parsedReturnQuantity > issuedQty) {
       return res.status(400).json({
         message: "Returned quantity cannot be greater than issued quantity"
       });
     }
 
-    const newlyReturned = return_equipment - alreadyReturned;
+    const newlyReturned = parsedReturnQuantity - alreadyReturned;
 
     // nothing new to return
     if (newlyReturned === 0) {
@@ -188,7 +202,7 @@ exports.returnEquipment = async (req, res, next) => {
     }
 
     await entry.update({
-      return_equipment,
+      return_equipment: parsedReturnQuantity,
       returned_by,
       received_by: req.admin.id
     });

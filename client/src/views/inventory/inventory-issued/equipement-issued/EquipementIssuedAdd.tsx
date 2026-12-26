@@ -28,7 +28,7 @@ const EquipementIssuedAdd: React.FC<EquipementIssuedAddProps> = ({
   const [formData, setFormData] = useState<any>({
     user_id: logindata?.admin?.id,
     equipment_id: '',
-    quantity: 0,
+    quantity: '',
     person_name: '',
     type: '',
     note: '',
@@ -54,7 +54,7 @@ const EquipementIssuedAdd: React.FC<EquipementIssuedAddProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    const requiredFields = ['equipment_id', 'quantity', 'person_name', 'type'];
+    const requiredFields = ['equipment_id', 'person_name', 'type'];
     const newErrors: any = {};
 
     requiredFields.forEach((field) => {
@@ -63,7 +63,10 @@ const EquipementIssuedAdd: React.FC<EquipementIssuedAddProps> = ({
       }
     });
 
-    if (formData.quantity > maxQuantity) {
+    const quantity = Number(formData.quantity);
+    if (!Number.isFinite(quantity) || quantity <= 0) {
+      newErrors.quantity = 'Enter a valid quantity greater than 0';
+    } else if (quantity > maxQuantity) {
       newErrors.quantity = `Maximum allowed quantity is ${maxQuantity}`;
     }
 
@@ -73,7 +76,7 @@ const EquipementIssuedAdd: React.FC<EquipementIssuedAddProps> = ({
     }
 
     try {
-      await dispatch(issuedEquipment(formData)).unwrap();
+      await dispatch(issuedEquipment({ ...formData, quantity })).unwrap();
 
       toast.success('Equipment issued successfully');
 
@@ -84,7 +87,7 @@ const EquipementIssuedAdd: React.FC<EquipementIssuedAddProps> = ({
       setFormData({
         user_id: logindata?.admin?.id,
         equipment_id: '',
-        quantity: 0,
+        quantity: '',
         person_name: '',
         type: '',
         note: '',
@@ -123,18 +126,20 @@ const EquipementIssuedAdd: React.FC<EquipementIssuedAddProps> = ({
 
           {/* Quantity */}
           <div className="sm:col-span-6 col-span-12">
-            <Label value={`Quantity (Max ${maxQuantity})`} />
+            <Label value={formData.equipment_id ? `Quantity (Max ${maxQuantity})` : 'Quantity'} />
             <TextInput
               type="number"
-              min={1}
-              max={maxQuantity}
-              value={formData.quantity || ''}
-              onChange={(e) =>
+              min={formData.equipment_id ? 0.001 : undefined}
+              max={formData.equipment_id ? maxQuantity : undefined}
+              step="any"
+              value={formData.quantity}
+              onChange={(e) => {
                 setFormData({
                   ...formData,
-                  quantity: Number(e.target.value),
-                })
-              }
+                  quantity: e.target.value,
+                });
+                setErrors((prev: any) => ({ ...prev, quantity: '' }));
+              }}
             />
             {errors.quantity && <span className="text-red-500 text-sm">{errors.quantity}</span>}
           </div>

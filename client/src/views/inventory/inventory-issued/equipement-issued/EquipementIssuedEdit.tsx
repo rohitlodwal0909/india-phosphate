@@ -32,7 +32,7 @@ const EquipementIssuedEdit: React.FC<IssuedEditProps> = ({
     id: '',
     user_id: '',
     equipment_id: '',
-    quantity: 0,
+    quantity: '',
     person_name: '',
     type: '',
     note: '',
@@ -49,7 +49,7 @@ const EquipementIssuedEdit: React.FC<IssuedEditProps> = ({
         id: data.id,
         user_id: logindata?.admin?.id,
         equipment_id: data.issueequipment?.id,
-        quantity: data.quantity,
+        quantity: String(data.quantity ?? ''),
         person_name: data.person_name,
         type: data.type,
         note: data.note,
@@ -77,12 +77,17 @@ const EquipementIssuedEdit: React.FC<IssuedEditProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (formData.quantity > maxQuantity) {
+    const quantity = Number(formData.quantity);
+    if (!Number.isFinite(quantity) || quantity <= 0) {
+      return toast.error('Enter a valid quantity greater than 0');
+    }
+
+    if (quantity > maxQuantity) {
       return toast.error(`Maximum allowed quantity is ${maxQuantity}`);
     }
 
     try {
-      await dispatch(updateIssuedEquipment(formData)).unwrap();
+      await dispatch(updateIssuedEquipment({ ...formData, quantity })).unwrap();
 
       toast.success('Issued equipment updated successfully');
       dispatch(getIssuedEquipment());
@@ -115,13 +120,14 @@ const EquipementIssuedEdit: React.FC<IssuedEditProps> = ({
             <Label value={`Issued Quantity (Max ${maxQuantity})`} />
             <TextInput
               type="number"
-              min={1}
+              min={0.001}
               max={maxQuantity}
+              step="any"
               value={formData.quantity}
               onChange={(e) =>
                 setFormData({
                   ...formData,
-                  quantity: Number(e.target.value),
+                  quantity: e.target.value,
                 })
               }
             />

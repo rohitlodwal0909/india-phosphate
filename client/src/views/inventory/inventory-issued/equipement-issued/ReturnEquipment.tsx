@@ -22,19 +22,15 @@ const ReturnEquipment: React.FC<IssuedEditProps> = ({
   openModal,
   data,
   setOpenModal,
-  StoreData,
-  logindata,
 }) => {
   const dispatch = useDispatch<AppDispatch>();
 
   const [formData, setFormData] = useState<any>({
     id: '',
     quantity: 0,
-    return_equipment: 0,
+    return_equipment: '0',
     returned_by: '',
   });
-
-  const [maxQuantity, setMaxQuantity] = useState<number>(0);
 
   /* =======================
      PREFILL DATA
@@ -43,26 +39,28 @@ const ReturnEquipment: React.FC<IssuedEditProps> = ({
     if (data) {
       setFormData({
         id: data.id,
-        quantity: data.quantity,
-        return_equipment: data.return_equipment || 0, // ✅
+        quantity: Number(data.quantity),
+        return_equipment: String(data.return_equipment ?? 0),
         returned_by: data.returned_by || '',
       });
 
-      const storeItem = StoreData?.find((i: any) => i.id === data.issueequipment?.id);
-
-      setMaxQuantity((storeItem?.total_quantity || 0) + Number(data.quantity));
     }
-  }, [data, StoreData, logindata]);
+  }, [data]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (formData.quantity > maxQuantity) {
-      return toast.error(`Maximum allowed quantity is ${maxQuantity}`);
+    const returnQuantity = Number(formData.return_equipment);
+    if (!Number.isFinite(returnQuantity) || returnQuantity < 0) {
+      return toast.error('Enter a valid returned quantity');
+    }
+
+    if (returnQuantity > formData.quantity) {
+      return toast.error(`Returned quantity cannot exceed ${formData.quantity}`);
     }
 
     try {
-      await dispatch(returnEquipment(formData)).unwrap();
+      await dispatch(returnEquipment({ ...formData, return_equipment: returnQuantity })).unwrap();
 
       toast.success('equipment returned successfully');
       dispatch(getIssuedEquipment());
@@ -90,11 +88,12 @@ const ReturnEquipment: React.FC<IssuedEditProps> = ({
               type="number"
               min={0}
               max={formData.quantity}
+              step="any"
               value={formData.return_equipment}
               onChange={(e) =>
                 setFormData({
                   ...formData,
-                  return_equipment: Number(e.target.value),
+                  return_equipment: e.target.value,
                 })
               }
             />

@@ -14,13 +14,13 @@ module.exports = (sequelize, DataTypes) => {
         type: DataTypes.INTEGER
       },
       return_equipment: {
-        type: DataTypes.INTEGER
+        type: DataTypes.DECIMAL(12, 3)
       },
       received_by: {
         type: DataTypes.INTEGER
       },
       quantity: {
-        type: DataTypes.INTEGER,
+        type: DataTypes.DECIMAL(12, 3),
         allowNull: false
       },
       person_name: {
