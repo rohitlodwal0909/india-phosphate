@@ -766,6 +766,7 @@ exports.getCompleteBmrandFinish = async (req, res, next) => {
           model: FinishQty,
           required: true, // INNER JOIN
           where: {
+            finishing_qty: { [Op.gt]: 0 },
             unfinishing_qty: 0
           }
         }

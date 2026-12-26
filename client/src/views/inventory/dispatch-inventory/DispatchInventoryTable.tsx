@@ -45,6 +45,7 @@ interface DispatchDataType {
   delivered_by: string;
   invoice_number: string;
   remarks: string;
+  created_at?: string;
 }
 
 const columnHelper = createColumnHelper<DispatchDataType>();
@@ -115,17 +116,35 @@ const DispatchInventoryTable = () => {
     }
   };
 
-  const filteredData = useMemo(
-    () =>
-      data.filter((item) =>
-        Object.values(item).some((v) =>
-          String(v || '')
-            .toLowerCase()
-            .includes(searchText.toLowerCase()),
-        ),
-      ),
-    [data, searchText],
-  );
+  const filteredData = useMemo(() => {
+    const normalizedSearch = searchText.trim().toLocaleLowerCase();
+    const newestFirst = [...data].sort((left, right) => {
+      const leftDate = Date.parse(left.created_at || '');
+      const rightDate = Date.parse(right.created_at || '');
+
+      if (Number.isFinite(leftDate) && Number.isFinite(rightDate) && leftDate !== rightDate) {
+        return rightDate - leftDate;
+      }
+
+      return Number(right.id) - Number(left.id);
+    });
+
+    if (!normalizedSearch) return newestFirst;
+
+    return newestFirst.filter((item) => {
+      const searchableValues = [
+        item.poentry?.po_no,
+        item.work_order_no,
+        item.product_name,
+        item.Transport?.transporter_name,
+        item.vehicle_number,
+      ];
+
+      return searchableValues.some((value) =>
+        String(value ?? '').toLocaleLowerCase().includes(normalizedSearch),
+      );
+    });
+  }, [data, searchText]);
 
   const columns = useMemo(
     () => [
@@ -223,7 +242,7 @@ const DispatchInventoryTable = () => {
         {permissions.view && (
           <input
             type="text"
-            placeholder="Search..."
+            placeholder="Search PO / Work Order / Product / Transporter / Vehicle"
             value={searchText}
             onChange={(e) => setSearchText(e.target.value)}
             className="me-2 p-2 border rounded-md border-gray-300"

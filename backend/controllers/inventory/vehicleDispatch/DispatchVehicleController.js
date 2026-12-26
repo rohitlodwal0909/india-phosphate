@@ -78,7 +78,8 @@ exports.getAllDispatchVehicles = async (req, res, next) => {
           as: "poentry",
           attributes: ["id", "po_no", "domestic", "export"]
         }
-      ]
+      ],
+      order: [["created_at", "DESC"], ["id", "DESC"]]
     });
     res.status(200).json({ data: entries });
   } catch (error) {
