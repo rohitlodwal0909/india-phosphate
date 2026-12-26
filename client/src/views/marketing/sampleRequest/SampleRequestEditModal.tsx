@@ -21,6 +21,53 @@ interface Props {
 
 const fileUrl = (file: string) => `${ImageUrl}uploads/sample-request/${file}`;
 
+const normalizeDateInput = (value: unknown): string => {
+  if (!value) return '';
+
+  if (value instanceof Date) {
+    if (Number.isNaN(value.getTime())) return '';
+    const year = value.getFullYear();
+    const month = String(value.getMonth() + 1).padStart(2, '0');
+    const day = String(value.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+
+  const rawValue = String(value).trim();
+  const isoDate = rawValue.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (isoDate) {
+    const datePart = isoDate[0];
+    const parsedDate = new Date(`${datePart}T00:00:00.000Z`);
+    return !Number.isNaN(parsedDate.getTime()) && parsedDate.toISOString().slice(0, 10) === datePart
+      ? datePart
+      : '';
+  }
+
+  const dayFirstDate = rawValue.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+  if (dayFirstDate) {
+    const [, day, month, year] = dayFirstDate;
+    return normalizeDateInput(`${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`);
+  }
+
+  return '';
+};
+
+const addDaysToDateInput = (value: unknown, days: number): string => {
+  const normalizedDate = normalizeDateInput(value);
+  if (!normalizedDate) return '';
+
+  const [year, month, day] = normalizedDate.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day + days));
+  return date.toISOString().slice(0, 10);
+};
+
+const formatDateInput = (value: unknown): string => {
+  const normalizedDate = normalizeDateInput(value);
+  if (!normalizedDate) return '';
+
+  const [year, month, day] = normalizedDate.split('-');
+  return `${day}/${month}/${year}`;
+};
+
 const sampleTypes = [
   { value: 'FOC', label: 'FOC' },
   { value: 'Chargeable', label: 'Chargeable' },
@@ -161,9 +208,8 @@ const SampleRequestEditModal: React.FC<Props> = ({ openModal, setOpenModal, sele
       return;
     }
     if (formData.delivered_date) {
-      const earliestMarketingDate = new Date(formData.delivered_date + 'T00:00:00');
-      earliestMarketingDate.setDate(earliestMarketingDate.getDate() + 7);
-      if (followupDraft.followup_date < earliestMarketingDate.toISOString().slice(0, 10)) {
+      const earliestMarketingDate = addDaysToDateInput(formData.delivered_date, 7);
+      if (earliestMarketingDate && followupDraft.followup_date < earliestMarketingDate) {
         toast.error('Marketing follow-up starts 7 days after delivery');
         return;
       }
@@ -246,10 +292,10 @@ const SampleRequestEditModal: React.FC<Props> = ({ openModal, setOpenModal, sele
       remark: selectedRow.remark ?? '',
       docket_remark: selectedRow.docket_remark ?? '',
       sample_status: selectedRow.sample_status ?? '',
-      dispatch_date: selectedRow.dispatch_date ?? '',
+      dispatch_date: normalizeDateInput(selectedRow.dispatch_date),
       delivery_status: selectedRow.delivery_status ?? '',
-      expected_delivery_date: selectedRow.expected_delivery_date ?? '',
-      delivered_date: selectedRow.delivered_date ?? '',
+      expected_delivery_date: normalizeDateInput(selectedRow.expected_delivery_date),
+      delivered_date: normalizeDateInput(selectedRow.delivered_date),
       feedback: selectedRow.feedback ?? '',
       followups: selectedRow.followups || '[]',
     });
@@ -300,6 +346,9 @@ const SampleRequestEditModal: React.FC<Props> = ({ openModal, setOpenModal, sele
   }, [selectedRow, openModal]);
 
   /* ================= UI ================= */
+
+  const deliveryCheckDate = addDaysToDateInput(formData.dispatch_date, 3);
+  const marketingFollowupStartDate = addDaysToDateInput(formData.delivered_date, 7);
 
   return (
     <Modal show={openModal} size="7xl" onClose={() => setOpenModal(false)}>
@@ -602,11 +651,11 @@ const SampleRequestEditModal: React.FC<Props> = ({ openModal, setOpenModal, sele
               <div><Label value="New Delivery Date" /><TextInput type="date" value={formData.expected_delivery_date} onChange={(e) => setFormData({ ...formData, expected_delivery_date: e.target.value })} disabled={formData.delivery_status !== 'not_delivered'} /></div>
               <div><Label value="Delivered Date" /><TextInput type="date" value={formData.delivered_date} onChange={(e) => setFormData({ ...formData, delivered_date: e.target.value })} disabled={formData.delivery_status !== 'delivered'} /></div>
             </div>
-            {formData.dispatch_date && <p className="text-sm text-gray-600">Delivery check due: {new Date(new Date(formData.dispatch_date + 'T00:00:00').setDate(new Date(formData.dispatch_date + 'T00:00:00').getDate() + 3)).toLocaleDateString('en-GB')} (3 days after dispatch)</p>}
-            {formData.delivered_date && <p className="text-sm text-gray-600">Marketing follow-up starts: {new Date(new Date(formData.delivered_date + 'T00:00:00').setDate(new Date(formData.delivered_date + 'T00:00:00').getDate() + 7)).toLocaleDateString('en-GB')} (7 days after delivery)</p>}
+            {deliveryCheckDate && <p className="text-sm text-gray-600">Delivery check due: {formatDateInput(deliveryCheckDate)} (3 days after dispatch)</p>}
+            {marketingFollowupStartDate && <p className="text-sm text-gray-600">Marketing follow-up starts: {formatDateInput(marketingFollowupStartDate)} (7 days after delivery)</p>}
             <div><Label value="Customer Feedback" /><Textarea value={formData.feedback} onChange={(e) => setFormData({ ...formData, feedback: e.target.value })} placeholder="Record customer feedback" /></div>
             <div className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
-              <div><Label value="Marketing Follow-up Date" /><TextInput type="date" min={formData.delivered_date ? (() => { const date = new Date(formData.delivered_date + 'T00:00:00'); date.setDate(date.getDate() + 7); return date.toISOString().slice(0, 10); })() : undefined} value={followupDraft.followup_date} onChange={(e) => setFollowupDraft({ ...followupDraft, followup_date: e.target.value })} /></div>
+              <div><Label value="Marketing Follow-up Date" /><TextInput type="date" min={marketingFollowupStartDate || undefined} value={followupDraft.followup_date} onChange={(e) => setFollowupDraft({ ...followupDraft, followup_date: e.target.value })} /></div>
               <div><Label value="Status" /><select className="w-full border rounded p-2" value={followupDraft.status} onChange={(e) => setFollowupDraft({ ...followupDraft, status: e.target.value })}><option value="">Select status</option><option value="interested">Interested</option><option value="not_interested">Not Interested</option><option value="follow_up_order">Follow Up for Order</option><option value="pending">Pending</option></select></div>
               <div><Label value="Feedback / Note" /><TextInput value={followupDraft.note} onChange={(e) => setFollowupDraft({ ...followupDraft, note: e.target.value })} placeholder="Follow-up note" /></div>
               <Button type="button" color="primary" onClick={addFollowup}>Add Follow-up</Button>
