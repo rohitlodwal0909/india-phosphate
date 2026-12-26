@@ -38,6 +38,7 @@ jobs:
 
             docker compose down
             docker compose build --no-cache
+            docker compose run --rm backend node scripts/run-equipment-issue-quantity-migration.js
             docker compose up -d
 
             docker image prune -f
